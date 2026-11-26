@@ -7,6 +7,8 @@ export interface CopyBundle {
     audition: string;
     collection: string;
     bag: string;
+    compare: string;
+    versionBadge: string;
     themeDark: string;
     themeLight: string;
     soundOn: string;
@@ -22,11 +24,20 @@ export interface CopyBundle {
     explodeOff: string;
     wireframeOn: string;
     wireframeOff: string;
+    audioPulseOn: string;
+    audioPulseOff: string;
+    lightingLabel: string;
+    lightingMoods: {
+      obsidian: string;
+      daylight: string;
+      amber: string;
+      blueprint: string;
+    };
     presets: {
       hero: string;
       crown: string;
       core: string;
-      exploded: string;
+      pedestal: string;
     };
     configuratorTitle: string;
     finishLabel: string;
@@ -35,10 +46,14 @@ export interface CopyBundle {
     engravingPlaceholder: string;
     engravingHint: string;
     platePreview: string;
+    plate3dLiveBadge: string;
     totalLabel: string;
     addToBag: string;
     addedConfirm: string;
-    shippingNote: string;
+    exportSpecBtn: string;
+    exportedSpecConfirm: string;
+    shippingNotePrefix: string;
+    shippingNoteSuffix: string;
   };
   marquee: string[];
   anatomy: {
@@ -61,7 +76,12 @@ export interface CopyBundle {
     volumeLabel: string;
     statusIdle: string;
     statusActive: string;
+    stemLabel: string;
+    visualizerSpectrum: string;
+    visualizerOscilloscope: string;
     profileTitle: string;
+    eqTitle: string;
+    eqReset: string;
     profiles: {
       flat: { code: string; name: string; desc: string; eqTag: string };
       warm: { code: string; name: string; desc: string; eqTag: string };
@@ -71,6 +91,23 @@ export interface CopyBundle {
       sampleRate: string;
       peakDb: string;
       dspEngine: string;
+    };
+    room: {
+      eyebrow: string;
+      title: string;
+      subtitle: string;
+      dragHint: string;
+      centerBtn: string;
+      materialsTitle: string;
+      sweetSpotLocked: string;
+      sweetSpotOffAxis: string;
+      rt60Label: string;
+      coherenceLabel: string;
+      panLabel: string;
+      pathDeltaLabel: string;
+      panCenter: string;
+      listenerTag: string;
+      absorptionTag: string;
     };
   };
   collection: {
@@ -94,6 +131,26 @@ export interface CopyBundle {
     quickView: string;
     addToBag: string;
     added: string;
+    compareAdd: string;
+    compareSelected: string;
+    compareOpenBtn: string;
+    compareMaxNote: string;
+  };
+  compare: {
+    eyebrow: string;
+    title: string;
+    subtitle: string;
+    emptyTitle: string;
+    emptySub: string;
+    loadFlagshipTrio: string;
+    addSlotTitle: string;
+    freqCompareTitle: string;
+    specsMatrixTitle: string;
+    removeBtn: string;
+    addToBag: string;
+    added: string;
+    clearAll: string;
+    close: string;
   };
   quickView: {
     close: string;
@@ -159,6 +216,7 @@ export interface CopyBundle {
       issuedLabel: string;
       ledgerTitle: string;
       printBtn: string;
+      exportJsonBtn: string;
       doneBtn: string;
     };
   };
@@ -188,47 +246,62 @@ export const COPY: Record<Locale, CopyBundle> = {
       audition: 'Audition Lab',
       collection: 'Collection',
       bag: 'Bag',
+      compare: 'Compare',
+      versionBadge: 'V2.0',
       themeDark: 'Atelier Obsidian',
       themeLight: 'Gallery Alabaster',
       soundOn: 'Tactile Detent On',
       soundOff: 'Tactile Detent Off'
     },
     hero: {
-      eyebrow: 'SERIES 01 / REFERENCE SPATIAL HARDWARE',
+      eyebrow: 'SERIES 02 / REFERENCE SPATIAL HARDWARE',
       titleLine1: 'Sculpted',
       titleItalic: 'Silence.',
       subtitle:
-        'Machined from solid aerospace titanium, brass, and kiln-fired ceramic. Experience 360-degree phase-coherent spatial audio engineered as a permanent architectural object.',
+        'Machined from solid aerospace titanium, brass, and kiln-fired ceramic. Experience 360-degree phase-coherent spatial audio with live FFT acoustic ripples and bespoke laser chassis engraving.',
       interactiveHint: 'Drag to orbit 3D hardware',
       explodeOn: 'Assemble',
       explodeOff: 'Exploded View',
       wireframeOn: 'PBR Studio',
       wireframeOff: 'CAD Wireframe',
+      audioPulseOn: 'Live DSP Active',
+      audioPulseOff: 'Pulse Audio',
+      lightingLabel: 'STUDIO LIGHTING',
+      lightingMoods: {
+        obsidian: 'Obsidian Stage',
+        daylight: 'Gallery Daylight',
+        amber: 'Amber Tube',
+        blueprint: 'CAD Blueprint'
+      },
       presets: {
         hero: 'Hero 3/4',
-        crown: 'Rotary Crown',
-        core: 'Driver Core',
-        exploded: 'Exploded CAD'
+        crown: 'Crown Dial',
+        core: 'Core Cutaway',
+        pedestal: 'Pedestal'
       },
       configuratorTitle: 'Bespoke Studio Configurator',
       finishLabel: '01 / Surface Metallurgy',
       standLabel: '02 / Acoustic Isolation',
       engravingLabel: '03 / Laser Spec-Plate Engraving',
       engravingPlaceholder: 'STUDIO EDITION',
-      engravingHint: 'Up to 16 uppercase characters. Complimentary precision fiber-laser mark.',
-      platePreview: 'LIVE PLATE PREVIEW',
+      engravingHint: 'Mapped live onto the 3D machined chassis plaque. Up to 16 uppercase characters.',
+      platePreview: 'LIVE CHASSIS PLATE',
+      plate3dLiveBadge: 'SYNCED TO 3D',
       totalLabel: 'Bespoke Total',
       addToBag: 'Add Bespoke Edition to Bag',
       addedConfirm: 'Added to Shopping Bag',
-      shippingNote: 'Complimentary white-glove insured air courier on orders over $1,500.'
+      exportSpecBtn: 'Export Spec Sheet (.JSON)',
+      exportedSpecConfirm: 'Spec Sheet Downloaded',
+      shippingNotePrefix: 'Complimentary white-glove insured air courier on orders over',
+      shippingNoteSuffix: '.'
     },
     marquee: [
-      'PURE BERYLLIUM ACOUSTIC LENS',
+      'SERIES 02 / PURE BERYLLIUM ACOUSTIC LENS',
       '0.005MM CNC AEROSPACE TOLERANCE',
       '640W TRI-AMPED GaN ARCHITECTURE',
+      '5-BAND REAL-TIME PARAMETRIC DSP ENGINE',
       '360-DEGREE PHASE-COHERENT WAVEGUIDE',
-      'HAND-ASSEMBLED IN LIMITED SERIALIZED BATCHES',
-      '32-BIT FLOATING POINT ROOM CALIBRATION'
+      'EYRING-SABINE ROOM CALIBRATION STUDIO'
     ],
     anatomy: {
       eyebrow: 'INTERNAL ACOUSTIC ENGINEERING',
@@ -242,17 +315,22 @@ export const COPY: Record<Locale, CopyBundle> = {
       dragHint: 'Scroll to expand layers or drag 3D model to inspect tolerances'
     },
     audition: {
-      eyebrow: 'WEB AUDIO API / LIVE DSP AUDITION LAB',
+      eyebrow: 'WEB AUDIO API / 5-BAND PARAMETRIC DSP & ROOM STUDIO',
       title: 'Hear the',
       titleItalic: 'Acoustic Signature.',
       subtitle:
-        'Synthesized live in your browser with real biquad filtering, stereo convolution reverb, and 60fps FFT harmonic field telemetry. Switch DSP voicings instantaneously.',
+        'Sculpt 5 cascaded hardware-grade Biquad EQ filters across 3 audiophile synthesized stems, switch between 64-bar FFT spectrum and phosphor oscilloscope, and calibrate room reflections live.',
       playBtn: 'Audition Aether One',
       pauseBtn: 'Silence Audition',
       volumeLabel: 'Master Output',
       statusIdle: 'STANDBY / CLICK TO SYNTHESIZE SPATIAL FIELD',
       statusActive: 'LIVE DSP STREAM / 48 kHz FLOAT32 ACTIVE',
+      stemLabel: 'REFERENCE STEM',
+      visualizerSpectrum: '64-Bar Spectrum',
+      visualizerOscilloscope: 'Oscilloscope',
       profileTitle: 'DSP Voicing Profile',
+      eqTitle: '5-Band Parametric EQ',
+      eqReset: 'Reset 0 dB',
       profiles: {
         flat: {
           code: '01',
@@ -263,20 +341,38 @@ export const COPY: Record<Locale, CopyBundle> = {
         warm: {
           code: '02',
           name: 'Warm Analog Tube',
-          desc: 'Lush +5.5 dB low-end shelf warmth, silky rolled-off upper harmonics, and even-order triode sheen.',
-          eqTag: '+5.5 dB LOW / SILK HIGHS'
+          desc: 'Lush low-end warmth, silky upper harmonics, and even-order triode soft saturation.',
+          eqTag: '+4.5 dB SUB / SILK HIGHS'
         },
         spatial: {
           code: '03',
           name: '360° Spatial Concert Hall',
-          desc: 'Expansive synthetic binaural convolution tail with dynamic horizontal panning and elevated air band.',
+          desc: 'Expansive binaural convolution tail with dynamic horizontal sweep and elevated air band.',
           eqTag: 'BINAURAL HALL / 360° SWEEP'
         }
       },
       telemetry: {
         sampleRate: 'SAMPLE CLOCK',
         peakDb: 'HARMONIC ENERGY',
-        dspEngine: 'ACTIVE FILTER'
+        dspEngine: 'ACTIVE VOICING'
+      },
+      room: {
+        eyebrow: 'TOP-DOWN ACOUSTIC SIMULATION / LIVE STEREO PANNER',
+        title: 'Room Calibration Studio',
+        subtitle:
+          'Drag the listener head anywhere across the 6.4m x 5.2m listening room and switch architectural wall materials to compute real-time RT60 decay, phase coherence, and Web Audio stereo steering.',
+        dragHint: 'DRAG LISTENER POSITION TO STEER STEREO FIELD',
+        centerBtn: 'Snap Sweet Spot',
+        materialsTitle: 'Architectural Surface Material',
+        sweetSpotLocked: 'SWEET SPOT LOCKED',
+        sweetSpotOffAxis: 'OFF-AXIS IMAGING',
+        rt60Label: 'RT60 DECAY',
+        coherenceLabel: 'PHASE COHERENCE',
+        panLabel: 'STEREO PANNER',
+        pathDeltaLabel: 'L/R PATH DELTA',
+        panCenter: 'CENTER 0%',
+        listenerTag: 'LISTENER',
+        absorptionTag: 'ALPHA'
       }
     },
     collection: {
@@ -284,7 +380,7 @@ export const COPY: Record<Locale, CopyBundle> = {
       title: 'Six Instruments of',
       titleItalic: 'Industrial Clarity.',
       subtitle:
-        'Select any finish swatch directly on an object to inspect real-time surface metallurgy, or open Quick View for measured 20Hz-20kHz frequency response charts.',
+        'Select any finish swatch directly on an object to inspect real-time surface metallurgy, compare up to 3 instruments side by side, or open Quick View for measured frequency curves.',
       categories: {
         all: 'All Objects',
         speakers: 'Speakers',
@@ -300,7 +396,28 @@ export const COPY: Record<Locale, CopyBundle> = {
       },
       quickView: 'Quick View',
       addToBag: 'Add to Bag',
-      added: 'In Bag'
+      added: 'In Bag',
+      compareAdd: 'Compare',
+      compareSelected: 'Comparing',
+      compareOpenBtn: 'Compare Hardware',
+      compareMaxNote: 'Max 3 instruments selected'
+    },
+    compare: {
+      eyebrow: 'SIDE-BY-SIDE ACOUSTIC MATRIX',
+      title: 'Hardware Comparison',
+      subtitle:
+        'Inspect up to 3 Aether Acoustics instruments simultaneously across anechoic frequency response, distortion ceiling, and billet architecture.',
+      emptyTitle: 'No instruments queued for comparison.',
+      emptySub: 'Select up to 3 instruments from the collection or load the flagship reference trio below.',
+      loadFlagshipTrio: 'Load Flagship Reference Trio',
+      addSlotTitle: 'Add Instrument to Matrix',
+      freqCompareTitle: 'Overlaid Anechoic Frequency Response (20 Hz - 20 kHz)',
+      specsMatrixTitle: 'Normalized Engineering Specifications',
+      removeBtn: 'Remove',
+      addToBag: 'Add to Bag',
+      added: 'Added',
+      clearAll: 'Clear Matrix',
+      close: 'Close Comparison'
     },
     quickView: {
       close: 'Close',
@@ -367,6 +484,7 @@ export const COPY: Record<Locale, CopyBundle> = {
         issuedLabel: 'ISSUED TIMESTAMP',
         ledgerTitle: 'Serialized Order Ledger',
         printBtn: 'Print Certificate',
+        exportJsonBtn: 'Export Spec Sheet (.JSON)',
         doneBtn: 'Return to Atelier'
       }
     },
@@ -376,7 +494,7 @@ export const COPY: Record<Locale, CopyBundle> = {
       atelierTitle: 'ATELIER LOCATIONS',
       atelierLines: ['ZURICH / BAHNHOFSTRASSE 42', 'TOKYO / AOYAMA PAVILION', 'HO CHI MINH CITY / LAB 03'],
       craftTitle: 'ENGINEERING STANDARDS',
-      craftLines: ['ISO-3745 ANECHOIC VERIFIED', 'FIVE-YEAR BILLET WARRANTY', 'CARBON-NEUTRAL COURIER'],
+      craftLines: ['ISO-3745 ANECHOIC VERIFIED', 'FIVE-YEAR BILLET WARRANTY', 'SERIES 02 V2.0 PLATFORM'],
       credits: 'Crafted by Truong Van Tinh (tvt987) — Principal Full-Stack & Creative Systems Showcase',
       rights: '© 2026 AETHER ACOUSTICS ATELIER. ALL RIGHTS RESERVED.'
     },
@@ -395,47 +513,62 @@ export const COPY: Record<Locale, CopyBundle> = {
       audition: 'Phòng Nghe DSP',
       collection: 'Bộ Sưu Tập',
       bag: 'Túi Hàng',
+      compare: 'So Sánh',
+      versionBadge: 'V2.0',
       themeDark: 'Atelier Hắc Diện',
       themeLight: 'Phòng Trưng Bày Thạch Cao',
       soundOn: 'Bật Tiếng Khấc Cơ Khí',
       soundOff: 'Tắt Tiếng Khấc Cơ Khí'
     },
     hero: {
-      eyebrow: 'DÒNG 01 / THIẾT BỊ ÂM THANH KHÔNG GIAN THAM CHIẾU',
+      eyebrow: 'DÒNG 02 / THIẾT BỊ ÂM THANH KHÔNG GIAN THAM CHIẾU',
       titleLine1: 'Điêu Khắc',
       titleItalic: 'Tĩnh Lặng.',
       subtitle:
-        'Phay CNC nguyên khối từ titan hàng không, đồng thau ánh lụa và gốm khoáng nung mờ. Trải nghiệm âm thanh không gian đồng pha 360 độ được chế tác như một tác phẩm kiến trúc vĩnh cửu.',
+        'Phay CNC nguyên khối từ titan hàng không, đồng thau ánh lụa và gốm khoáng nung mờ. Trải nghiệm âm thanh không gian đồng pha 360 độ kết hợp sóng âm 3D phản ứng FFT thời gian thực và khắc laser trực tiếp lên thân vỏ.',
       interactiveHint: 'Kéo để xoay thiết bị 3D',
       explodeOn: 'Lắp Ghép Lại',
       explodeOff: 'Chế Độ Bóc Tách',
       wireframeOn: 'Chế Độ PBR Studio',
       wireframeOff: 'Lưới Kỹ Thuật CAD',
+      audioPulseOn: 'DSP Đang Phát',
+      audioPulseOff: 'Kích Hoạt Sóng Âm',
+      lightingLabel: 'ÁNH SÁNG STUDIO',
+      lightingMoods: {
+        obsidian: 'Sân Khấu Hắc Diện',
+        daylight: 'Ánh Sáng Gallery',
+        amber: 'Đèn Hổ Phách',
+        blueprint: 'Bản Vẽ CAD'
+      },
       presets: {
         hero: 'Góc 3/4 Chuẩn',
         crown: 'Núm Xoay Đỉnh',
-        core: 'Lõi Củ Loa',
-        exploded: 'Bóc Tách CAD'
+        core: 'Mặt Cắt Lõi',
+        pedestal: 'Chân Đế'
       },
       configuratorTitle: 'Trình Chế Tác Bespoke 3D',
       finishLabel: '01 / Hoàn Thiện Kim Loại',
       standLabel: '02 / Hệ Thống Cách Ly Rung',
       engravingLabel: '03 / Khắc Laser Tấm Thông Số',
       engravingPlaceholder: 'BAN GIOI HAN',
-      engravingHint: 'Tối đa 16 ký tự in hoa. Khắc laser sợi quang miễn phí trực tiếp lên tấm định danh.',
-      platePreview: 'XEM TRƯỚC TẤM KHẮC',
+      engravingHint: 'Hiển thị trực tiếp trên tấm kim loại thân loa 3D. Tối đa 16 ký tự in hoa.',
+      platePreview: 'TẤM ĐỊNH DANH THÂN VỎ',
+      plate3dLiveBadge: 'ĐỒNG BỘ 3D',
       totalLabel: 'Giá Chế Tác Riêng',
       addToBag: 'Thêm Bản Chế Tác Vào Túi',
       addedConfirm: 'Đã Thêm Vào Túi Hàng',
-      shippingNote: 'Miễn phí chuyển phát hàng không bảo hiểm cao cấp cho đơn từ $1,500.'
+      exportSpecBtn: 'Xuất Hồ Sơ Kỹ Thuật (.JSON)',
+      exportedSpecConfirm: 'Đã Tải Hồ Sơ JSON',
+      shippingNotePrefix: 'Miễn phí chuyển phát hàng không bảo hiểm cao cấp cho đơn từ',
+      shippingNoteSuffix: '.'
     },
     marquee: [
-      'THẤU KÍNH TÁN ÂM BERYLLIUM TINH KHIẾT',
+      'DÒNG 02 / THẤU KÍNH TÁN ÂM BERYLLIUM TINH KHIẾT',
       'SAI SỐ PHAY CNC HÀNG KHÔNG 0.005MM',
       'KHUẾCH ĐẠI BA ĐƯỜNG TIẾNG 640W GaN',
+      'BỘ CÂN CHỈNH PARAMETRIC EQ 5 BĂNG TẦN THỰC',
       'ỐNG DẪN SÓNG ĐỒNG PHA 360 ĐỘ',
-      'LẮP RÁP THỦ CÔNG THEO LÔ ĐỊNH DANH SỐ SERI',
-      'CÂN CHỈNH PHÒNG DSP 32-BIT DẤU PHẨY ĐỘNG'
+      'PHÒNG MÔ PHỎNG ÂM HỌC EYRING-SABINE'
     ],
     anatomy: {
       eyebrow: 'KỸ THUẬT ÂM HỌC NỘI BỘ',
@@ -449,17 +582,22 @@ export const COPY: Record<Locale, CopyBundle> = {
       dragHint: 'Cuộn để mở rộng tầng cơ khí hoặc kéo mô hình 3D để quan sát dung sai'
     },
     audition: {
-      eyebrow: 'WEB AUDIO API / PHÒNG THỬ ÂM DSP TRỰC TIẾP',
+      eyebrow: 'WEB AUDIO API / EQ 5 BĂNG TẦN & MÔ PHỎNG PHÒNG NGHE',
       title: 'Cảm Nhận',
       titleItalic: 'Chất Âm Đặc Trưng.',
       subtitle:
-        'Tổng hợp trực tiếp ngay trên trình duyệt bằng bộ lọc Biquad thực, hồi âm tích chập không gian và đồ họa phổ sóng FFT 60fps. Chuyển đổi tức thì 3 cấu hình DSP.',
+        'Tinh chỉnh trực tiếp 5 bộ lọc Biquad Parametric EQ trên 3 bản thu tổng hợp chuẩn audiophile, chuyển đổi giữa phổ sóng 64 cột và dao động ký Oscilloscope, cùng cân chỉnh âm học phòng nghe theo thời gian thực.',
       playBtn: 'Nghe Thử Aether One',
       pauseBtn: 'Dừng Phát Âm',
       volumeLabel: 'Âm Lượng Tổng',
       statusIdle: 'CHẾ ĐỘ CHỜ / NHẤN ĐỂ TỔNG HỢP TRƯỜNG ÂM KHÔNG GIAN',
       statusActive: 'LUỒNG DSP TRỰC TIẾP / 48 kHz FLOAT32 ĐANG CHẠY',
+      stemLabel: 'NGUỒN ÂM THAM CHIẾU',
+      visualizerSpectrum: 'Phổ 64 Cột',
+      visualizerOscilloscope: 'Dao Động Ký',
       profileTitle: 'Cấu Hình Chất Âm DSP',
+      eqTitle: 'Parametric EQ 5 Băng Tần',
+      eqReset: 'Đặt Lại 0 dB',
       profiles: {
         flat: {
           code: '01',
@@ -470,8 +608,8 @@ export const COPY: Record<Locale, CopyBundle> = {
         warm: {
           code: '02',
           name: 'Đèn Analog Ấm Áp',
-          desc: 'Tăng cường +5.5 dB dải trầm mượt mà, làm dịu dải cao ánh lụa và họa âm bậc chẵn giàu cảm xúc.',
-          eqTag: '+5.5 dB TRẦM / CAO ÁNH LỤA'
+          desc: 'Tăng cường dải trầm mượt mà, làm dịu dải cao ánh lụa và họa âm bậc chẵn giàu cảm xúc.',
+          eqTag: '+4.5 dB TRẦM / CAO ÁNH LỤA'
         },
         spatial: {
           code: '03',
@@ -483,7 +621,25 @@ export const COPY: Record<Locale, CopyBundle> = {
       telemetry: {
         sampleRate: 'XUNG LẤY MẪU',
         peakDb: 'NĂNG LƯỢNG HỌA ÂM',
-        dspEngine: 'BỘ LỌC ĐANG CHẠY'
+        dspEngine: 'CẤU HÌNH ĐANG CHẠY'
+      },
+      room: {
+        eyebrow: 'MÔ PHỎNG MẶT BẰNG PHÒNG NGHE / ĐIỀU HƯỚNG STEREO TRỰC TIẾP',
+        title: 'Phòng Cân Chỉnh Âm Học',
+        subtitle:
+          'Kéo vị trí đầu người nghe đi bất cứ đâu trong không gian 6.4m x 5.2m và đổi vật liệu tường để đo RT60, độ đồng pha điểm ngọt và điều hướng StereoPannerNode theo thời gian thực.',
+        dragHint: 'KÉO VỊ TRÍ NGƯỜI NGHE ĐỂ ĐIỀU HƯỚNG TRƯỜNG ÂM STEREO',
+        centerBtn: 'Về Điểm Ngọt',
+        materialsTitle: 'Vật Liệu Bề Mặt Phòng Nghe',
+        sweetSpotLocked: 'KHÓA ĐIỂM NGỌT',
+        sweetSpotOffAxis: 'LỆCH TRỤC NGHE',
+        rt60Label: 'ĐỘ VANG RT60',
+        coherenceLabel: 'ĐỒNG PHA ĐIỂM NGỌT',
+        panLabel: 'ĐIỀU HƯỚNG STEREO',
+        pathDeltaLabel: 'LỆCH QUÃNG ĐƯỜNG L/R',
+        panCenter: 'TRUNG TÂM 0%',
+        listenerTag: 'NGƯỜI NGHE',
+        absorptionTag: 'HẤP THỤ'
       }
     },
     collection: {
@@ -491,7 +647,7 @@ export const COPY: Record<Locale, CopyBundle> = {
       title: 'Sáu Tác Phẩm',
       titleItalic: 'Cơ Khí Thuần Khiết.',
       subtitle:
-        'Chạm vào các mẫu hoàn thiện ngay trên từng thẻ sản phẩm để đổi sắc kim loại tức thì, hoặc mở Xem Nhanh để kiểm tra đồ thị đáp tuyến tần số 20Hz-20kHz.',
+        'Chạm vào các mẫu hoàn thiện ngay trên từng thẻ sản phẩm, so sánh tối đa 3 thiết bị song song hoặc mở Xem Nhanh để kiểm tra đồ thị đáp tuyến tần số 20Hz-20kHz.',
       categories: {
         all: 'Tất Cả Thiết Bị',
         speakers: 'Hệ Thống Loa',
@@ -507,7 +663,28 @@ export const COPY: Record<Locale, CopyBundle> = {
       },
       quickView: 'Xem Nhanh',
       addToBag: 'Thêm Vào Túi',
-      added: 'Đã Thêm'
+      added: 'Đã Thêm',
+      compareAdd: 'So Sánh',
+      compareSelected: 'Đang So Sánh',
+      compareOpenBtn: 'Mở Bảng So Sánh',
+      compareMaxNote: 'Tối đa 3 thiết bị cùng lúc'
+    },
+    compare: {
+      eyebrow: 'MA TRẬN THÔNG SỐ ÂM HỌC SONG SONG',
+      title: 'So Sánh Thiết Bị',
+      subtitle:
+        'Đối chiếu tối đa 3 thiết bị Aether Acoustics trên cùng đồ thị đáp tuyến phòng tiêu âm, ngưỡng méo hài và kết cấu cơ khí.',
+      emptyTitle: 'Chưa có thiết bị nào trong bảng so sánh.',
+      emptySub: 'Chọn tối đa 3 thiết bị từ Bộ Sưu Tập hoặc nạp nhanh bộ ba tham chiếu chủ lực bên dưới.',
+      loadFlagshipTrio: 'Nạp Bộ Ba Tham Chiếu Chủ Lực',
+      addSlotTitle: 'Thêm Thiết Bị Vào Ma Trận',
+      freqCompareTitle: 'Đồ Thị Đáp Tuyến Phòng Tiêu Âm Chồng Lớp (20 Hz - 20 kHz)',
+      specsMatrixTitle: 'Bảng Đối Chiếu Kỹ Thuật Chuẩn Hóa',
+      removeBtn: 'Bỏ Chọn',
+      addToBag: 'Thêm Vào Túi',
+      added: 'Đã Thêm',
+      clearAll: 'Xóa Tất Cả',
+      close: 'Đóng So Sánh'
     },
     quickView: {
       close: 'Đóng',
@@ -574,6 +751,7 @@ export const COPY: Record<Locale, CopyBundle> = {
         issuedLabel: 'THỜI ĐIỂM CẤP CHỨNG THƯ',
         ledgerTitle: 'Bảng Kê Định Danh Đơn Hàng',
         printBtn: 'In Chứng Thư',
+        exportJsonBtn: 'Xuất Hồ Sơ Kỹ Thuật (.JSON)',
         doneBtn: 'Quay Lại Atelier'
       }
     },
@@ -583,7 +761,7 @@ export const COPY: Record<Locale, CopyBundle> = {
       atelierTitle: 'HỆ THỐNG ATELIER',
       atelierLines: ['ZURICH / BAHNHOFSTRASSE 42', 'TOKYO / AOYAMA PAVILION', 'TP. HỒ CHÍ MINH / LAB 03'],
       craftTitle: 'TIÊU CHUẨN CHẾ TÁC',
-      craftLines: ['KIỂM ĐỊNH TIÊU ÂM ISO-3745', 'BẢO HÀNH PHÔI KIM LOẠI 5 NĂM', 'VẬN CHUYỂN TRUNG HÒA CARBON'],
+      craftLines: ['KIỂM ĐỊNH TIÊU ÂM ISO-3745', 'BẢO HÀNH PHÔI KIM LOẠI 5 NĂM', 'NỀN TẢNG DÒNG 02 V2.0'],
       credits: 'Thiết kế & lập trình bởi Trương Văn Tình (tvt987) — Showcase Full-Stack & Creative Systems',
       rights: '© 2026 AETHER ACOUSTICS ATELIER. BẢO LƯU MỌI QUYỀN.'
     },

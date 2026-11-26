@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowUpRight, Check, Eye, Plus } from 'lucide-react';
+import { ArrowUpRight, Check, Columns3, Eye, Plus } from 'lucide-react';
 import {
   CATALOG_PRODUCTS,
   FINISH_OPTIONS,
@@ -8,8 +8,13 @@ import {
   type ProductCategory
 } from '../data/catalog';
 import type { CopyBundle, Locale } from '../i18n/copy';
-import { formatCurrencyUsd } from '../engines/configurator';
 import type { CartItem } from '../engines/cart';
+import {
+  formatPrice,
+  getEffectiveProductPrice,
+  MAX_COMPARE_SKUS,
+  type CurrencyCode
+} from '../engines/commerce';
 import { ProductArtwork } from './ProductArtwork';
 
 type SortOrder = 'featured' | 'price-asc' | 'price-desc';
@@ -17,22 +22,22 @@ type SortOrder = 'featured' | 'price-asc' | 'price-desc';
 interface CollectionGalleryProps {
   copy: CopyBundle['collection'];
   locale: Locale;
+  currency: CurrencyCode;
+  compareIds: string[];
+  onToggleCompare: (productId: string) => void;
+  onOpenCompare: () => void;
   onQuickView: (product: CatalogProduct, finishId: FinishId) => void;
   onAddToBag: (item: Omit<CartItem, 'quantity'>) => void;
   onDetentClick: (pitch?: number) => void;
 }
 
-function getEffectiveProductPrice(product: CatalogProduct, finishId: FinishId): number {
-  if (product.id === 'aether-one') {
-    return FINISH_OPTIONS[finishId].basePriceOne;
-  }
-  const finish = FINISH_OPTIONS[finishId];
-  return product.basePrice + (finish.priceDelta > 0 ? Math.round(finish.priceDelta * 0.4) : 0);
-}
-
 export const CollectionGallery: React.FC<CollectionGalleryProps> = ({
   copy,
   locale,
+  currency,
+  compareIds,
+  onToggleCompare,
+  onOpenCompare,
   onQuickView,
   onAddToBag,
   onDetentClick
@@ -118,8 +123,8 @@ export const CollectionGallery: React.FC<CollectionGalleryProps> = ({
           </p>
         </div>
 
-        {/* Filter Tabs + Sort Bar */}
-        <div className="mb-10 flex flex-col gap-4 border-y border-hairline py-4 sm:flex-row sm:items-center sm:justify-between">
+        {/* Filter Tabs + Compare Matrix Button + Sort Bar */}
+        <div className="mb-10 flex flex-col gap-4 border-y border-hairline py-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Product categories">
             {categories.map((cat) => {
               const active = cat.id === category;
@@ -145,26 +150,47 @@ export const CollectionGallery: React.FC<CollectionGalleryProps> = ({
             })}
           </div>
 
-          <div className="flex items-center gap-2.5 self-start sm:self-auto">
-            <label
-              htmlFor="collection-sort-select"
-              className="font-mono-tech text-[10px] tracking-[0.18em] text-[var(--text-muted)] uppercase"
-            >
-              {copy.sortLabel}
-            </label>
-            <select
-              id="collection-sort-select"
-              value={sort}
-              onChange={(e) => {
-                onDetentClick(1.05);
-                setSort(e.target.value as SortOrder);
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              id="collection-compare-btn"
+              onClick={() => {
+                onDetentClick(1.1);
+                onOpenCompare();
               }}
-              className="rounded-full border border-hairline bg-[var(--bg-card)] px-3.5 py-1.5 font-mono-tech text-[11px] text-[var(--text-primary)] outline-none focus:border-[var(--accent-vermilion)]"
+              className={`inline-flex items-center gap-2 rounded-full border px-4 py-1.5 font-mono-tech text-[11px] font-semibold tracking-[0.12em] uppercase transition-all ${
+                compareIds.length > 0
+                  ? 'border-[var(--accent-brass)] bg-[var(--accent-brass)]/15 text-[var(--accent-brass)]'
+                  : 'border-hairline text-[var(--text-secondary)] hover:border-hairline-strong hover:text-[var(--text-primary)]'
+              }`}
             >
-              <option value="featured">{copy.sortOptions.featured}</option>
-              <option value="price-asc">{copy.sortOptions.priceAsc}</option>
-              <option value="price-desc">{copy.sortOptions.priceDesc}</option>
-            </select>
+              <Columns3 className="h-3.5 w-3.5" />
+              <span>
+                {copy.compareOpenBtn} ({compareIds.length}/{MAX_COMPARE_SKUS})
+              </span>
+            </button>
+
+            <div className="flex items-center gap-2.5">
+              <label
+                htmlFor="collection-sort-select"
+                className="font-mono-tech text-[10px] tracking-[0.18em] text-[var(--text-muted)] uppercase"
+              >
+                {copy.sortLabel}
+              </label>
+              <select
+                id="collection-sort-select"
+                value={sort}
+                onChange={(e) => {
+                  onDetentClick(1.05);
+                  setSort(e.target.value as SortOrder);
+                }}
+                className="rounded-full border border-hairline bg-[var(--bg-card)] px-3.5 py-1.5 font-mono-tech text-[11px] text-[var(--text-primary)] outline-none focus:border-[var(--accent-vermilion)]"
+              >
+                <option value="featured">{copy.sortOptions.featured}</option>
+                <option value="price-asc">{copy.sortOptions.priceAsc}</option>
+                <option value="price-desc">{copy.sortOptions.priceDesc}</option>
+              </select>
+            </div>
           </div>
         </div>
 
@@ -175,6 +201,8 @@ export const CollectionGallery: React.FC<CollectionGalleryProps> = ({
             const finishObj = FINISH_OPTIONS[activeFinish];
             const effectivePrice = getEffectiveProductPrice(product, activeFinish);
             const isAdded = Boolean(addedIds[product.id]);
+            const isCompared = compareIds.includes(product.id);
+            const compareLimitReached = !isCompared && compareIds.length >= MAX_COMPARE_SKUS;
 
             return (
               <article
@@ -184,15 +212,42 @@ export const CollectionGallery: React.FC<CollectionGalleryProps> = ({
               >
                 {/* Artwork Stage */}
                 <div className="surface-stage relative overflow-hidden border-b border-hairline px-6 pt-5 pb-4">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="font-mono-tech text-[10px] tracking-[0.2em] text-[var(--text-muted)]">
                       {product.code}
                     </span>
-                    {product.badgeEn && (
-                      <span className="font-mono-tech rounded-full border border-hairline bg-[var(--bg-glass)] px-2.5 py-0.5 text-[9px] font-semibold tracking-[0.16em] text-[var(--accent-brass)] uppercase backdrop-blur-sm">
-                        {locale === 'en' ? product.badgeEn : product.badgeVi}
-                      </span>
-                    )}
+
+                    <div className="flex items-center gap-2">
+                      {product.badgeEn && (
+                        <span className="font-mono-tech rounded-full border border-hairline bg-[var(--bg-glass)] px-2.5 py-0.5 text-[9px] font-semibold tracking-[0.16em] text-[var(--accent-brass)] uppercase backdrop-blur-sm">
+                          {locale === 'en' ? product.badgeEn : product.badgeVi}
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        data-compare-toggle={product.id}
+                        disabled={compareLimitReached}
+                        onClick={() => {
+                          onDetentClick(isCompared ? 0.94 : 1.12);
+                          onToggleCompare(product.id);
+                        }}
+                        title={compareLimitReached ? copy.compareMaxNote : copy.compareAdd}
+                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono-tech text-[9px] font-semibold tracking-[0.14em] uppercase transition-all ${
+                          isCompared
+                            ? 'border-[var(--accent-vermilion)] bg-[var(--accent-vermilion)] text-white'
+                            : compareLimitReached
+                              ? 'cursor-not-allowed border-hairline text-[var(--text-muted)] opacity-45'
+                              : 'border-hairline bg-[var(--bg-glass)] text-[var(--text-secondary)] hover:border-hairline-strong hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        {isCompared ? (
+                          <Check className="h-2.5 w-2.5" />
+                        ) : (
+                          <Columns3 className="h-2.5 w-2.5" />
+                        )}
+                        <span>{isCompared ? copy.compareSelected : copy.compareAdd}</span>
+                      </button>
+                    </div>
                   </div>
 
                   <button
@@ -249,8 +304,12 @@ export const CollectionGallery: React.FC<CollectionGalleryProps> = ({
                       <h3 className="font-display text-xl font-bold tracking-[-0.01em]">
                         {product.name}
                       </h3>
-                      <span className="font-mono-tech text-lg font-semibold">
-                        {formatCurrencyUsd(effectivePrice)}
+                      <span
+                        className={`font-mono-tech shrink-0 font-semibold ${
+                          currency === 'VND' ? 'text-sm' : 'text-lg'
+                        }`}
+                      >
+                        {formatPrice(effectivePrice, currency)}
                       </span>
                     </div>
                     <p className="mt-1 text-xs font-medium text-[var(--accent-brass)]">

@@ -96,14 +96,14 @@ export const FINISH_OPTIONS: Record<FinishId, FinishOption> = {
     priceDelta: 0,
     basePriceOne: 2490,
     pbr: {
-      bodyColor: '#1b1d22',
-      grilleColor: '#121318',
+      bodyColor: '#2c303a',
+      grilleColor: '#222630',
       accentColor: '#e04e2b',
-      coreColor: '#25272e',
-      metalness: 0.86,
-      roughness: 0.34,
-      clearcoat: 0.12,
-      clearcoatRoughness: 0.4
+      coreColor: '#343844',
+      metalness: 0.88,
+      roughness: 0.28,
+      clearcoat: 0.24,
+      clearcoatRoughness: 0.28
     },
     svg: {
       bodyLight: '#373b44',

@@ -4,6 +4,7 @@ import {
   ArrowRight,
   CheckCircle2,
   CreditCard,
+  Download,
   Lock,
   Printer,
   ShieldCheck,
@@ -13,7 +14,7 @@ import {
 } from 'lucide-react';
 import type { CopyBundle, Locale } from '../i18n/copy';
 import type { CartItem, CartSummary } from '../engines/cart';
-import { formatCurrencyUsd } from '../engines/configurator';
+import { formatPrice, type CurrencyCode } from '../engines/commerce';
 import {
   detectCardBrand,
   formatCardNumberInput,
@@ -33,8 +34,10 @@ interface CheckoutModalProps {
   summary: CartSummary;
   copy: CopyBundle['checkout'];
   locale: Locale;
+  currency: CurrencyCode;
   onClose: () => void;
   onOrderConfirmed: () => void;
+  onExportCertificateJson: (cert: OrderCertificate) => void;
   onDetentClick: (pitch?: number) => void;
 }
 
@@ -61,8 +64,10 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   summary,
   copy,
   locale,
+  currency,
   onClose,
   onOrderConfirmed,
+  onExportCertificateJson,
   onDetentClick
 }) => {
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -245,7 +250,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             <form onSubmit={handleShippingSubmit} className="space-y-5" noValidate>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="font-mono-tech text-xs text-[var(--text-secondary)]">
-                  {copy.step1} · {formatCurrencyUsd(summary.total)}
+                  {copy.step1} · {formatPrice(summary.total, currency)}
                 </div>
                 <button
                   type="button"
@@ -610,7 +615,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 >
                   <ShieldCheck className="h-4 w-4" />
                   <span>
-                    {copy.completeOrder} — {formatCurrencyUsd(summary.total)}
+                    {copy.completeOrder} — {formatPrice(summary.total, currency)}
                   </span>
                 </button>
               </div>
@@ -729,7 +734,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                           </span>
                         </div>
                         <span className="font-mono-tech font-semibold">
-                          {formatCurrencyUsd(item.unitPrice * item.quantity)}
+                          {formatPrice(item.unitPrice * item.quantity, currency)}
                         </span>
                       </div>
                     ))}
@@ -738,7 +743,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       <div className="flex items-center justify-between px-4 py-2.5 text-xs text-[var(--accent-emerald)]">
                         <span>Privilege Code ({certificate.summary.activeVoucherCode})</span>
                         <span className="font-mono-tech">
-                          -{formatCurrencyUsd(certificate.summary.discount)}
+                          -{formatPrice(certificate.summary.discount, currency)}
                         </span>
                       </div>
                     )}
@@ -746,7 +751,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                     <div className="flex items-center justify-between bg-[var(--bg-secondary)] px-4 py-3 text-sm font-bold">
                       <span>TOTAL AUTHORIZED</span>
                       <span className="font-mono-tech text-base">
-                        {formatCurrencyUsd(certificate.summary.total)}
+                        {formatPrice(certificate.summary.total, currency)}
                       </span>
                     </div>
                   </div>
@@ -754,17 +759,32 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onDetentClick(1.08);
-                    window.print();
-                  }}
-                  className="inline-flex items-center gap-2 rounded-full border border-hairline-strong px-6 py-3 text-xs font-semibold tracking-[0.14em] uppercase hover:bg-[var(--bg-elevated)]"
-                >
-                  <Printer className="h-4 w-4 text-[var(--accent-brass)]" />
-                  <span>{copy.cert.printBtn}</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onDetentClick(1.08);
+                      window.print();
+                    }}
+                    className="inline-flex items-center gap-2 rounded-full border border-hairline-strong px-5 py-3 text-xs font-semibold tracking-[0.14em] uppercase hover:bg-[var(--bg-elevated)]"
+                  >
+                    <Printer className="h-4 w-4 text-[var(--accent-brass)]" />
+                    <span>{copy.cert.printBtn}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    id="certificate-export-json-btn"
+                    onClick={() => {
+                      onDetentClick(1.12);
+                      onExportCertificateJson(certificate);
+                    }}
+                    className="inline-flex items-center gap-2 rounded-full border border-[var(--accent-brass)]/60 px-5 py-3 font-mono-tech text-[11px] font-semibold tracking-[0.12em] text-[var(--accent-brass)] uppercase hover:bg-[var(--accent-brass)] hover:text-[#0b0b0d]"
+                  >
+                    <Download className="h-4 w-4" />
+                    <span>{copy.cert.exportJsonBtn}</span>
+                  </button>
+                </div>
 
                 <button
                   type="button"

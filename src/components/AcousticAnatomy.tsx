@@ -3,7 +3,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ANATOMY_LAYERS, type FinishId, type StandId } from '../data/catalog';
 import type { CopyBundle, Locale } from '../i18n/copy';
-import { AetherStage3D } from './AetherStage3D';
+import { AetherStage3D, type StudioLightingMoodId } from './AetherStage3D';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -13,6 +13,8 @@ interface AcousticAnatomyProps {
   theme: 'obsidian' | 'alabaster';
   finishId: FinishId;
   standId: StandId;
+  engraving: string;
+  lightingMood: StudioLightingMoodId;
   onDetentClick: (pitch?: number) => void;
 }
 
@@ -22,6 +24,8 @@ export const AcousticAnatomy: React.FC<AcousticAnatomyProps> = ({
   theme,
   finishId,
   standId,
+  engraving,
+  lightingMood,
   onDetentClick
 }) => {
   const sectionRef = useRef<HTMLElement | null>(null);
@@ -176,6 +180,8 @@ export const AcousticAnatomy: React.FC<AcousticAnatomyProps> = ({
                   standId={standId}
                   explodeFactor={scrollExplode}
                   cameraPreset={scrollExplode > 0.35 ? 'exploded' : 'hero'}
+                  lightingMood={lightingMood}
+                  engravingText={engraving}
                   theme={theme}
                   activeLayerIndex={activeIdx}
                   cursorHint="drag3d"

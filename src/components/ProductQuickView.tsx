@@ -7,7 +7,7 @@ import {
   type FinishId
 } from '../data/catalog';
 import type { CopyBundle, Locale } from '../i18n/copy';
-import { formatCurrencyUsd } from '../engines/configurator';
+import { formatPrice, type CurrencyCode } from '../engines/commerce';
 import type { CartItem } from '../engines/cart';
 import { ProductArtwork } from './ProductArtwork';
 
@@ -16,6 +16,7 @@ interface ProductQuickViewProps {
   initialFinish: FinishId;
   copy: CopyBundle['quickView'];
   locale: Locale;
+  currency: CurrencyCode;
   onClose: () => void;
   onAddToBag: (item: Omit<CartItem, 'quantity'>) => void;
   onDetentClick: (pitch?: number) => void;
@@ -26,6 +27,7 @@ export const ProductQuickView: React.FC<ProductQuickViewProps> = ({
   initialFinish,
   copy,
   locale,
+  currency,
   onClose,
   onAddToBag,
   onDetentClick
@@ -146,8 +148,8 @@ export const ProductQuickView: React.FC<ProductQuickViewProps> = ({
                 {locale === 'en' ? product.descriptionEn : product.descriptionVi}
               </p>
             </div>
-            <div className="font-mono-tech shrink-0 text-2xl font-semibold">
-              {formatCurrencyUsd(price)}
+            <div className={`font-mono-tech shrink-0 font-semibold ${currency === 'VND' ? 'text-lg' : 'text-2xl'}`}>
+              {formatPrice(price, currency)}
             </div>
           </div>
 
@@ -307,7 +309,7 @@ export const ProductQuickView: React.FC<ProductQuickViewProps> = ({
               <>
                 <Plus className="h-4 w-4 text-[var(--accent-vermilion)]" />
                 <span>
-                  {copy.addToBag} — {formatCurrencyUsd(price)}
+                  {copy.addToBag} — {formatPrice(price, currency)}
                 </span>
               </>
             )}

@@ -1,13 +1,17 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Activity,
   Box,
   Check,
   Compass,
+  Download,
   Layers,
   Move3d,
   Plus,
   ShieldCheck,
-  Sliders
+  Sliders,
+  Sparkles,
+  SunMedium
 } from 'lucide-react';
 import {
   FINISH_LIST,
@@ -20,41 +24,90 @@ import type { CopyBundle, Locale } from '../i18n/copy';
 import {
   buildBespokeLineId,
   calculateBespokePrice,
-  formatCurrencyUsd,
   MAX_ENGRAVING_LENGTH,
   sanitizeEngraving
 } from '../engines/configurator';
-import type { CartItem } from '../engines/cart';
-import { AetherStage3D, type CameraPresetId } from './AetherStage3D';
+import { FREE_COURIER_THRESHOLD, type CartItem } from '../engines/cart';
+import {
+  formatPrice,
+  formatPriceDelta,
+  type CurrencyCode
+} from '../engines/commerce';
+import { getSharedAudioEngine } from '../engines/audioEngine';
+import {
+  AetherStage3D,
+  type CameraPresetId,
+  type StudioLightingMoodId
+} from './AetherStage3D';
 
 interface HeroConfiguratorProps {
   copy: CopyBundle['hero'];
   locale: Locale;
   theme: 'obsidian' | 'alabaster';
+  currency: CurrencyCode;
   finishId: FinishId;
   onFinishChange: (f: FinishId) => void;
   standId: StandId;
   onStandChange: (s: StandId) => void;
+  engraving: string;
+  onEngravingChange: (text: string) => void;
+  lightingMood: StudioLightingMoodId;
+  onLightingMoodChange: (mood: StudioLightingMoodId) => void;
   onAddBespoke: (item: Omit<CartItem, 'quantity'>) => void;
+  onExportSpecSheet: () => void;
   onDetentClick: (pitch?: number) => void;
 }
+
+const STAGE_MOOD_BACKGROUNDS: Record<StudioLightingMoodId, React.CSSProperties> = {
+  obsidian: {
+    background:
+      'radial-gradient(circle at 50% 42%, #282d3a 0%, #151821 52%, #0c0d12 100%)'
+  },
+  daylight: {
+    background:
+      'radial-gradient(circle at 50% 38%, #ffffff 0%, #f1ede4 56%, #dfd9cc 100%)'
+  },
+  amber: {
+    background:
+      'radial-gradient(circle at 50% 44%, #3d2417 0%, #1f140f 55%, #0e0a09 100%)'
+  },
+  blueprint: {
+    backgroundColor: '#091526',
+    backgroundImage:
+      'radial-gradient(circle at 50% 44%, rgba(56,189,248,0.22) 0%, rgba(14,32,58,0.75) 56%, rgba(7,16,30,0.98) 100%), linear-gradient(rgba(56,189,248,0.09) 1px, transparent 1px), linear-gradient(90deg, rgba(56,189,248,0.09) 1px, transparent 1px)',
+    backgroundSize: '100% 100%, 28px 28px, 28px 28px'
+  }
+};
 
 export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
   copy,
   locale,
   theme,
+  currency,
   finishId,
   onFinishChange,
   standId,
   onStandChange,
+  engraving,
+  onEngravingChange,
+  lightingMood,
+  onLightingMoodChange,
   onAddBespoke,
+  onExportSpecSheet,
   onDetentClick
 }) => {
-  const [engraving, setEngraving] = useState('');
   const [exploded, setExploded] = useState(false);
   const [wireframe, setWireframe] = useState(false);
   const [cameraPreset, setCameraPreset] = useState<CameraPresetId>('hero');
   const [justAdded, setJustAdded] = useState(false);
+  const [justExported, setJustExported] = useState(false);
+  const [audioLive, setAudioLive] = useState(() => getSharedAudioEngine().getIsPlaying());
+
+  useEffect(() => {
+    const engine = getSharedAudioEngine();
+    setAudioLive(engine.getIsPlaying());
+    return engine.subscribe((playing) => setAudioLive(playing));
+  }, []);
 
   const selectedFinish = FINISH_OPTIONS[finishId];
   const priceBreakdown = useMemo(
@@ -62,12 +115,13 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
     [finishId, standId, engraving]
   );
 
-  const handlePreset = (preset: CameraPresetId) => {
+  // Core Cutaway opens a sleek partial cutaway so internal copper coils & planar stator show crisply
+  const effectiveExplodeFactor = exploded ? 1 : cameraPreset === 'core' ? 0.42 : 0;
+
+  const handlePreset = (preset: Exclude<CameraPresetId, 'exploded'>) => {
     onDetentClick(1.1);
     setCameraPreset(preset);
-    if (preset === 'exploded') {
-      setExploded(true);
-    } else if (exploded && preset === 'hero') {
+    if (preset === 'hero' || preset === 'pedestal' || preset === 'crown') {
       setExploded(false);
     }
   };
@@ -77,6 +131,16 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
     const next = !exploded;
     setExploded(next);
     setCameraPreset(next ? 'exploded' : 'hero');
+  };
+
+  const handleToggleAudioPulse = async () => {
+    onDetentClick(audioLive ? 0.92 : 1.2);
+    const engine = getSharedAudioEngine();
+    if (audioLive) {
+      engine.stop();
+    } else {
+      await engine.start();
+    }
   };
 
   const handleAddToBag = () => {
@@ -99,8 +163,30 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
     window.setTimeout(() => setJustAdded(false), 1800);
   };
 
+  const handleExportClick = () => {
+    onDetentClick(1.14);
+    onExportSpecSheet();
+    setJustExported(true);
+    window.setTimeout(() => setJustExported(false), 1800);
+  };
+
   const plateDisplay = engraving.trim() || copy.engravingPlaceholder;
   const finishSvg = selectedFinish.svg;
+  const isDaylightStage = lightingMood === 'daylight';
+
+  const lightingOptions: { id: StudioLightingMoodId; label: string; dot: string }[] = [
+    { id: 'obsidian', label: copy.lightingMoods.obsidian, dot: '#282d3a' },
+    { id: 'daylight', label: copy.lightingMoods.daylight, dot: '#f5f2eb' },
+    { id: 'amber', label: copy.lightingMoods.amber, dot: '#f59e0b' },
+    { id: 'blueprint', label: copy.lightingMoods.blueprint, dot: '#38bdf8' }
+  ];
+
+  const cameraOptions: { id: Exclude<CameraPresetId, 'exploded'>; label: string }[] = [
+    { id: 'hero', label: copy.presets.hero },
+    { id: 'crown', label: copy.presets.crown },
+    { id: 'core', label: copy.presets.core },
+    { id: 'pedestal', label: copy.presets.pedestal }
+  ];
 
   return (
     <section
@@ -129,12 +215,12 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
             <p className="max-w-lg text-sm leading-relaxed text-[var(--text-secondary)]">
               {copy.subtitle}
             </p>
-            <div className="mt-3 flex flex-wrap items-center gap-4 font-mono-tech text-[10px] tracking-[0.18em] text-[var(--text-muted)] uppercase">
+            <div className="mt-3 flex flex-wrap items-center gap-3.5 font-mono-tech text-[10px] tracking-[0.18em] text-[var(--text-muted)] uppercase">
               <span>24 HZ — 38 KHZ</span>
               <span className="h-3 w-px bg-[var(--border-strong)]" />
               <span>640W TRI-AMPED GaN</span>
               <span className="h-3 w-px bg-[var(--border-strong)]" />
-              <span>CNC BILLET</span>
+              <span>CNC BILLET V2.0</span>
             </div>
           </div>
         </div>
@@ -142,28 +228,58 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
         {/* Flagship 3D PBR Stage + Bespoke Studio Configurator Grid */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-stretch">
           {/* LEFT: Real-Time Three.js 3D Product Stage */}
-          <div className="surface-stage relative flex min-h-[460px] flex-col justify-between overflow-hidden rounded-2xl border border-hairline shadow-[var(--shadow-ambient)] sm:min-h-[560px] lg:col-span-7">
-            {/* Top-left telemetry & top-right engineering toggles */}
-            <div className="pointer-events-none relative z-10 flex flex-wrap items-start justify-between gap-3 p-4 sm:p-6">
-              <div className="pointer-events-auto flex items-center gap-2.5 rounded-full border border-hairline bg-[var(--bg-glass)] px-3.5 py-1.5 backdrop-blur-md">
-                <Move3d className="h-3.5 w-3.5 text-[var(--accent-vermilion)]" />
-                <span className="font-mono-tech text-[10px] tracking-[0.16em] text-[var(--text-secondary)] uppercase">
-                  {copy.interactiveHint}
-                </span>
+          <div
+            className="relative flex min-h-[520px] flex-col justify-between overflow-hidden rounded-2xl border border-hairline shadow-[var(--shadow-ambient)] transition-all duration-500 sm:min-h-[620px] lg:col-span-7"
+            style={STAGE_MOOD_BACKGROUNDS[lightingMood]}
+          >
+            {/* Top-left telemetry & top-right engineering + audio reactive toggles */}
+            <div className="pointer-events-none relative z-10 flex flex-wrap items-start justify-between gap-2 p-3.5 sm:p-5">
+              <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+                <div
+                  className={`hidden items-center gap-2 rounded-full border px-3 py-1.5 backdrop-blur-md sm:flex ${
+                    isDaylightStage
+                      ? 'border-black/15 bg-white/75 text-[#121316]'
+                      : 'border-white/15 bg-black/50 text-[#f4f2ed]'
+                  }`}
+                >
+                  <Move3d className="h-3.5 w-3.5 text-[var(--accent-vermilion)]" />
+                  <span className="font-mono-tech text-[10px] tracking-[0.14em] uppercase">
+                    {copy.interactiveHint}
+                  </span>
+                </div>
+
+                {/* Live Audio-Reactive 3D Ripple Trigger */}
+                <button
+                  type="button"
+                  id="hero-audio-pulse-btn"
+                  onClick={handleToggleAudioPulse}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 font-mono-tech text-[9px] font-semibold tracking-[0.12em] uppercase backdrop-blur-md transition-all sm:px-3 sm:text-[10px] sm:tracking-[0.14em] ${
+                    audioLive
+                      ? 'border-[var(--accent-vermilion)] bg-[var(--accent-vermilion)] text-white shadow-md'
+                      : isDaylightStage
+                        ? 'border-black/15 bg-white/75 text-[#121316] hover:border-black/35'
+                        : 'border-white/15 bg-black/50 text-[#f4f2ed] hover:border-white/35'
+                  }`}
+                >
+                  <Activity className={`h-3 w-3 sm:h-3.5 sm:w-3.5 ${audioLive ? 'animate-pulse' : 'text-[var(--accent-vermilion)]'}`} />
+                  <span>{audioLive ? copy.audioPulseOn : copy.audioPulseOff}</span>
+                </button>
               </div>
 
-              <div className="pointer-events-auto flex items-center gap-2">
+              <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
                 <button
                   type="button"
                   id="toggle-exploded-btn"
                   onClick={handleToggleExploded}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-mono-tech text-[10px] font-medium tracking-[0.14em] uppercase backdrop-blur-md transition-all ${
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 font-mono-tech text-[9px] font-medium tracking-[0.11em] uppercase backdrop-blur-md transition-all sm:px-3 sm:text-[10px] sm:tracking-[0.13em] ${
                     exploded
                       ? 'border-[var(--accent-vermilion)] bg-[var(--accent-vermilion)] text-white'
-                      : 'border-hairline bg-[var(--bg-glass)] text-[var(--text-primary)] hover:border-hairline-strong'
+                      : isDaylightStage
+                        ? 'border-black/15 bg-white/75 text-[#121316] hover:border-black/35'
+                        : 'border-white/15 bg-black/50 text-[#f4f2ed] hover:border-white/35'
                   }`}
                 >
-                  <Layers className="h-3.5 w-3.5" />
+                  <Layers className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                   <span>{exploded ? copy.explodeOn : copy.explodeOff}</span>
                 </button>
 
@@ -174,13 +290,15 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
                     onDetentClick(1.05);
                     setWireframe((w) => !w);
                   }}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-mono-tech text-[10px] font-medium tracking-[0.14em] uppercase backdrop-blur-md transition-all ${
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 font-mono-tech text-[9px] font-medium tracking-[0.11em] uppercase backdrop-blur-md transition-all sm:px-3 sm:text-[10px] sm:tracking-[0.13em] ${
                     wireframe
                       ? 'border-[var(--accent-brass)] bg-[var(--accent-brass)] text-[#0b0b0d]'
-                      : 'border-hairline bg-[var(--bg-glass)] text-[var(--text-primary)] hover:border-hairline-strong'
+                      : isDaylightStage
+                        ? 'border-black/15 bg-white/75 text-[#121316] hover:border-black/35'
+                        : 'border-white/15 bg-black/50 text-[#f4f2ed] hover:border-white/35'
                   }`}
                 >
-                  <Box className="h-3.5 w-3.5" />
+                  <Box className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                   <span>{wireframe ? copy.wireframeOn : copy.wireframeOff}</span>
                 </button>
               </div>
@@ -191,49 +309,114 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
               <AetherStage3D
                 finishId={finishId}
                 standId={standId}
-                explodeFactor={exploded ? 1 : 0}
+                explodeFactor={effectiveExplodeFactor}
                 wireframeMode={wireframe}
                 cameraPreset={cameraPreset}
+                lightingMood={lightingMood}
+                engravingText={engraving}
                 theme={theme}
                 interactive
                 cursorHint="drag3d"
               />
             </div>
 
-            {/* Bottom Camera Preset Strip + Finish Readout */}
-            <div className="pointer-events-none relative z-10 flex flex-wrap items-end justify-between gap-4 p-4 sm:p-6">
-              <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 rounded-full border border-hairline bg-[var(--bg-glass)] p-1 backdrop-blur-md">
-                {(
-                  [
-                    { id: 'hero', label: copy.presets.hero },
-                    { id: 'crown', label: copy.presets.crown },
-                    { id: 'core', label: copy.presets.core },
-                    { id: 'exploded', label: copy.presets.exploded }
-                  ] as { id: CameraPresetId; label: string }[]
-                ).map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => handlePreset(preset.id)}
-                    className={`rounded-full px-3 py-1.5 font-mono-tech text-[10px] tracking-[0.12em] uppercase transition-all ${
-                      cameraPreset === preset.id
-                        ? 'bg-[var(--surface-inverse)] font-semibold text-[var(--text-inverse)]'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    {preset.label}
-                  </button>
-                ))}
+            {/* Bottom Controls: 4 Studio Lighting Moods + 4 Smooth Camera Angles + Finish Readout */}
+            <div className="pointer-events-none relative z-10 flex flex-col gap-2 p-3.5 sm:gap-2.5 sm:p-5">
+              {/* Lighting Mood Switcher Row */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div
+                  className={`pointer-events-auto inline-flex flex-wrap items-center gap-1 rounded-2xl border p-1 backdrop-blur-md sm:rounded-full ${
+                    isDaylightStage
+                      ? 'border-black/15 bg-white/80 text-[#121316]'
+                      : 'border-white/15 bg-black/55 text-[#f4f2ed]'
+                  }`}
+                  role="group"
+                  aria-label={copy.lightingLabel}
+                >
+                  <span className="hidden items-center gap-1 px-2 font-mono-tech text-[9px] tracking-[0.16em] opacity-65 uppercase sm:inline-flex">
+                    <SunMedium className="h-3 w-3 text-[var(--accent-brass)]" />
+                    {copy.lightingLabel}
+                  </span>
+                  {lightingOptions.map((mood) => {
+                    const active = mood.id === lightingMood;
+                    return (
+                      <button
+                        key={mood.id}
+                        type="button"
+                        data-lighting-mood={mood.id}
+                        onClick={() => {
+                          onDetentClick(1.08);
+                          onLightingMoodChange(mood.id);
+                        }}
+                        className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1 font-mono-tech text-[9px] tracking-[0.08em] uppercase transition-all sm:px-2.5 sm:text-[10px] sm:tracking-[0.1em] ${
+                          active
+                            ? mood.id === 'blueprint'
+                              ? 'bg-[#38bdf8] font-semibold text-[#07101e]'
+                              : mood.id === 'amber'
+                                ? 'bg-[#f59e0b] font-semibold text-[#160d07]'
+                                : isDaylightStage
+                                  ? 'bg-[#121316] font-semibold text-[#f4f1ea]'
+                                  : 'bg-[#f4f2ed] font-semibold text-[#0b0b0d]'
+                            : 'opacity-75 hover:opacity-100'
+                        }`}
+                      >
+                        <span
+                          className="h-2 w-2 rounded-full border border-white/30"
+                          style={{ backgroundColor: mood.dot }}
+                        />
+                        <span>{mood.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
-              <div className="hidden items-center gap-3 rounded-xl border border-hairline bg-[var(--bg-glass)] px-3.5 py-2 backdrop-blur-md sm:flex">
-                <Compass className="h-4 w-4 text-[var(--accent-brass)]" />
-                <div className="text-right">
-                  <div className="font-mono-tech text-[9px] tracking-[0.18em] text-[var(--text-muted)] uppercase">
-                    AETH-01 / {selectedFinish.id.toUpperCase()}
-                  </div>
-                  <div className="text-xs font-medium">
-                    {locale === 'en' ? selectedFinish.nameEn : selectedFinish.nameVi}
+              {/* Camera Angles + Active Finish Pill Row */}
+              <div className="flex flex-wrap items-end justify-between gap-2.5 sm:gap-3">
+                <div
+                  className={`pointer-events-auto flex flex-wrap items-center gap-1 rounded-2xl border p-1 backdrop-blur-md sm:rounded-full ${
+                    isDaylightStage
+                      ? 'border-black/15 bg-white/80 text-[#121316]'
+                      : 'border-white/15 bg-black/55 text-[#f4f2ed]'
+                  }`}
+                  role="group"
+                  aria-label="Camera angles"
+                >
+                  {cameraOptions.map((preset) => {
+                    const active = cameraPreset === preset.id;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        data-camera-preset={preset.id}
+                        onClick={() => handlePreset(preset.id)}
+                        className={`rounded-full px-2.5 py-1 font-mono-tech text-[9px] tracking-[0.1em] uppercase transition-all sm:px-3 sm:py-1.5 sm:text-[10px] sm:tracking-[0.12em] ${
+                          active
+                            ? 'bg-[var(--accent-vermilion)] font-semibold text-white'
+                            : 'opacity-80 hover:opacity-100'
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div
+                  className={`hidden items-center gap-3 rounded-xl border px-3.5 py-2 backdrop-blur-md sm:flex ${
+                    isDaylightStage
+                      ? 'border-black/15 bg-white/80 text-[#121316]'
+                      : 'border-white/15 bg-black/55 text-[#f4f2ed]'
+                  }`}
+                >
+                  <Compass className="h-4 w-4 text-[var(--accent-brass)]" />
+                  <div className="text-right">
+                    <div className="font-mono-tech text-[9px] tracking-[0.18em] opacity-65 uppercase">
+                      AETH-01 V2.0 / {selectedFinish.id.toUpperCase()}
+                    </div>
+                    <div className="text-xs font-medium">
+                      {locale === 'en' ? selectedFinish.nameEn : selectedFinish.nameVi}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -246,7 +429,7 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
               <div className="flex items-center justify-between border-b border-hairline pb-3.5">
                 <div>
                   <span className="font-mono-tech text-[10px] tracking-[0.2em] text-[var(--accent-vermilion)] uppercase">
-                    AETHER ONE
+                    AETHER ONE · SERIES 02
                   </span>
                   <h2 className="font-display mt-0.5 text-xl font-semibold tracking-[-0.01em]">
                     {copy.configuratorTitle}
@@ -299,8 +482,8 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
                           <div className="truncate text-xs font-semibold">
                             {locale === 'en' ? finish.nameEn : finish.nameVi}
                           </div>
-                          <div className="font-mono-tech mt-0.5 text-[10px] text-[var(--text-muted)]">
-                            {formatCurrencyUsd(finish.basePriceOne)}
+                          <div className="font-mono-tech mt-0.5 truncate text-[10px] text-[var(--text-muted)]">
+                            {formatPrice(finish.basePriceOne, currency)}
                           </div>
                         </div>
                       </button>
@@ -340,8 +523,8 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
                           <span className="text-xs font-semibold">
                             {locale === 'en' ? st.nameEn : st.nameVi}
                           </span>
-                          <span className="font-mono-tech text-[11px] font-medium text-[var(--accent-brass)]">
-                            {st.priceDelta === 0 ? '+$0' : `+$${st.priceDelta}`}
+                          <span className="font-mono-tech shrink-0 text-[10px] font-medium text-[var(--accent-brass)]">
+                            {formatPriceDelta(st.priceDelta, currency)}
                           </span>
                         </div>
                         <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--text-muted)]">
@@ -353,7 +536,7 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
                 </div>
               </div>
 
-              {/* 03 / Custom Laser Spec-Plate Engraving */}
+              {/* 03 / Custom Laser Spec-Plate Engraving (Live Mapped to 3D Chassis) */}
               <div>
                 <div className="mb-2.5 flex items-center justify-between">
                   <label
@@ -362,9 +545,15 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
                   >
                     {copy.engravingLabel}
                   </label>
-                  <span className="font-mono-tech text-[10px] text-[var(--text-muted)]">
-                    {engraving.length}/{MAX_ENGRAVING_LENGTH}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono-tech inline-flex items-center gap-1 rounded-full border border-[var(--accent-brass)]/40 px-2 py-0.5 text-[9px] tracking-[0.14em] text-[var(--accent-brass)] uppercase">
+                      <Sparkles className="h-2.5 w-2.5" />
+                      {copy.plate3dLiveBadge}
+                    </span>
+                    <span className="font-mono-tech text-[10px] text-[var(--text-muted)]">
+                      {engraving.length}/{MAX_ENGRAVING_LENGTH}
+                    </span>
+                  </div>
                 </div>
 
                 <input
@@ -372,7 +561,7 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
                   type="text"
                   value={engraving}
                   maxLength={MAX_ENGRAVING_LENGTH}
-                  onChange={(e) => setEngraving(sanitizeEngraving(e.target.value))}
+                  onChange={(e) => onEngravingChange(sanitizeEngraving(e.target.value))}
                   placeholder={copy.engravingPlaceholder}
                   className="font-mono-tech w-full rounded-xl border border-hairline bg-[var(--bg-primary)] px-4 py-2.5 text-xs tracking-[0.22em] text-[var(--text-primary)] uppercase outline-none transition-colors placeholder:text-[var(--text-muted)] focus:border-[var(--accent-vermilion)]"
                 />
@@ -385,7 +574,6 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
                     background: `linear-gradient(120deg, ${finishSvg.bodyDark} 0%, ${finishSvg.bodyMid} 42%, ${finishSvg.bodyLight} 62%, ${finishSvg.bodyDark} 100%)`
                   }}
                 >
-                  {/* 4 Precision Micro-Rivets */}
                   <span className="absolute top-2.5 left-2.5 h-1.5 w-1.5 rounded-full bg-black/50 ring-1 ring-white/25" />
                   <span className="absolute top-2.5 right-2.5 h-1.5 w-1.5 rounded-full bg-black/50 ring-1 ring-white/25" />
                   <span className="absolute bottom-2.5 left-2.5 h-1.5 w-1.5 rounded-full bg-black/50 ring-1 ring-white/25" />
@@ -394,26 +582,26 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
                   <div className="flex items-center justify-between text-[9px] font-mono-tech tracking-[0.2em] uppercase opacity-75">
                     <span
                       style={{
-                        color: finishId === 'ceramic' || finishId === 'aluminum' ? '#121316' : '#f4f2ed'
+                        color: finishId !== 'obsidian' ? '#121316' : '#f4f2ed'
                       }}
                     >
                       {copy.platePreview}
                     </span>
                     <span
                       style={{
-                        color: finishId === 'ceramic' || finishId === 'aluminum' ? '#121316' : '#f4f2ed'
+                        color: finishId !== 'obsidian' ? '#121316' : '#f4f2ed'
                       }}
                     >
-                      AETH-01 / 2026
+                      AETH-01 / V2.0
                     </span>
                   </div>
                   <div
                     className="font-mono-tech mt-1.5 truncate text-center text-sm font-semibold tracking-[0.32em] uppercase"
                     style={{
-                      color: finishId === 'ceramic' || finishId === 'aluminum' ? '#121316' : '#f4f2ed',
+                      color: finishId !== 'obsidian' ? '#121316' : '#f4f2ed',
                       textShadow:
-                        finishId === 'ceramic' || finishId === 'aluminum'
-                          ? '0 1px 0 rgba(255,255,255,0.7)'
+                        finishId !== 'obsidian'
+                          ? '0 1px 0 rgba(255,255,255,0.65)'
                           : '0 -1px 0 rgba(0,0,0,0.75)'
                     }}
                   >
@@ -423,49 +611,75 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
               </div>
             </div>
 
-            {/* Pricing & Bespoke Add to Bag CTA */}
+            {/* Pricing, Bespoke Add to Bag CTA & Collector Spec Sheet JSON Export */}
             <div className="mt-5 border-t border-hairline pt-4">
-              <div className="mb-3 flex items-baseline justify-between">
-                <div>
+              <div className="mb-3 flex items-baseline justify-between gap-3">
+                <div className="min-w-0">
                   <div className="font-mono-tech text-[10px] tracking-[0.2em] text-[var(--text-muted)] uppercase">
                     {copy.totalLabel}
                   </div>
-                  <div className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                  <div className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">
                     {locale === 'en' ? selectedFinish.nameEn : selectedFinish.nameVi} ·{' '}
                     {locale === 'en' ? STAND_OPTIONS[standId].nameEn : STAND_OPTIONS[standId].nameVi}
                   </div>
                 </div>
                 <div
                   id="configurator-total-price"
-                  className="font-mono-tech text-3xl font-semibold tracking-tight"
+                  className={`font-mono-tech shrink-0 font-semibold tracking-tight ${
+                    currency === 'VND' ? 'text-xl sm:text-2xl' : 'text-3xl'
+                  }`}
                 >
-                  {formatCurrencyUsd(priceBreakdown.totalPrice)}
+                  {formatPrice(priceBreakdown.totalPrice, currency)}
                 </div>
               </div>
 
-              <button
-                type="button"
-                id="add-bespoke-bag-btn"
-                onClick={handleAddToBag}
-                data-cursor="addtobag"
-                className="group relative flex w-full items-center justify-center gap-2.5 overflow-hidden rounded-full bg-[var(--surface-inverse)] px-6 py-4 text-xs font-semibold tracking-[0.18em] text-[var(--text-inverse)] uppercase transition-all hover:opacity-95 active:scale-[0.99]"
-              >
-                {justAdded ? (
-                  <>
-                    <Check className="h-4 w-4 text-[var(--accent-vermilion)]" />
-                    <span>{copy.addedConfirm}</span>
-                  </>
-                ) : (
-                  <>
-                    <Plus className="h-4 w-4 text-[var(--accent-vermilion)] transition-transform duration-300 group-hover:rotate-90" />
-                    <span>{copy.addToBag}</span>
-                  </>
-                )}
-              </button>
+              <div className="space-y-2.5">
+                <button
+                  type="button"
+                  id="add-bespoke-bag-btn"
+                  onClick={handleAddToBag}
+                  data-cursor="addtobag"
+                  className="group relative flex w-full items-center justify-center gap-2.5 overflow-hidden rounded-full bg-[var(--surface-inverse)] px-6 py-3.5 text-xs font-semibold tracking-[0.18em] text-[var(--text-inverse)] uppercase transition-all hover:opacity-95 active:scale-[0.99]"
+                >
+                  {justAdded ? (
+                    <>
+                      <Check className="h-4 w-4 text-[var(--accent-vermilion)]" />
+                      <span>{copy.addedConfirm}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Plus className="h-4 w-4 text-[var(--accent-vermilion)] transition-transform duration-300 group-hover:rotate-90" />
+                      <span>{copy.addToBag}</span>
+                    </>
+                  )}
+                </button>
 
-              <div className="mt-3.5 flex items-center justify-center gap-2 text-[11px] text-[var(--text-muted)]">
-                <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent-brass)]" />
-                <span>{copy.shippingNote}</span>
+                <button
+                  type="button"
+                  id="export-spec-sheet-btn"
+                  onClick={handleExportClick}
+                  className="flex w-full items-center justify-center gap-2 rounded-full border border-hairline-strong px-5 py-2.5 font-mono-tech text-[11px] font-medium tracking-[0.15em] text-[var(--text-primary)] uppercase transition-colors hover:border-[var(--accent-brass)] hover:text-[var(--accent-brass)]"
+                >
+                  {justExported ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-[var(--accent-emerald)]" />
+                      <span>{copy.exportedSpecConfirm}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Download className="h-3.5 w-3.5 text-[var(--accent-brass)]" />
+                      <span>{copy.exportSpecBtn}</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              <div className="mt-3.5 flex items-center justify-center gap-2 text-center text-[11px] text-[var(--text-muted)]">
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[var(--accent-brass)]" />
+                <span>
+                  {copy.shippingNotePrefix} {formatPrice(FREE_COURIER_THRESHOLD, currency)}
+                  {copy.shippingNoteSuffix}
+                </span>
               </div>
             </div>
           </div>

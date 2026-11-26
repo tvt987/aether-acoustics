@@ -12,7 +12,7 @@ import {
 import { FINISH_OPTIONS, STAND_OPTIONS } from '../data/catalog';
 import type { CopyBundle, Locale } from '../i18n/copy';
 import type { CartItem, CartSummary } from '../engines/cart';
-import { formatCurrencyUsd } from '../engines/configurator';
+import { formatPrice, type CurrencyCode } from '../engines/commerce';
 import { evaluateVoucherApplication, VOUCHER_CHIPS } from '../engines/voucher';
 import { ProductArtwork } from './ProductArtwork';
 
@@ -22,6 +22,7 @@ interface CartDrawerProps {
   summary: CartSummary;
   copy: CopyBundle['cart'];
   locale: Locale;
+  currency: CurrencyCode;
   onClose: () => void;
   onIncrement: (lineId: string) => void;
   onDecrement: (lineId: string) => void;
@@ -39,6 +40,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   summary,
   copy,
   locale,
+  currency,
   onClose,
   onIncrement,
   onDecrement,
@@ -131,8 +133,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 <span className="font-medium">
                   {summary.freeCourierUnlocked
                     ? copy.courierUnlocked
-                    : `${copy.courierRemainingPrefix} ${formatCurrencyUsd(
-                        summary.remainingForFreeCourier
+                    : `${copy.courierRemainingPrefix} ${formatPrice(
+                        summary.remainingForFreeCourier,
+                        currency
                       )} ${copy.courierRemainingSuffix}`}
                 </span>
               </div>
@@ -195,7 +198,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                           <h4 className="font-display text-sm font-bold">{item.name}</h4>
                         </div>
                         <span className="font-mono-tech text-sm font-semibold">
-                          {formatCurrencyUsd(item.unitPrice * item.quantity)}
+                          {formatPrice(item.unitPrice * item.quantity, currency)}
                         </span>
                       </div>
 
@@ -350,7 +353,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             <div className="space-y-2 border-t border-hairline pt-4 text-xs">
               <div className="flex justify-between text-[var(--text-secondary)]">
                 <span>{copy.subtotal}</span>
-                <span className="font-mono-tech">{formatCurrencyUsd(summary.subtotal)}</span>
+                <span className="font-mono-tech">{formatPrice(summary.subtotal, currency)}</span>
               </div>
 
               {summary.discount > 0 && (
@@ -361,7 +364,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   <span>
                     {copy.discount} ({summary.activeVoucherCode})
                   </span>
-                  <span className="font-mono-tech">-{formatCurrencyUsd(summary.discount)}</span>
+                  <span className="font-mono-tech">-{formatPrice(summary.discount, currency)}</span>
                 </div>
               )}
 
@@ -370,14 +373,17 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 <span className="font-mono-tech">
                   {summary.shippingFee === 0
                     ? copy.shippingFree
-                    : formatCurrencyUsd(summary.shippingFee)}
+                    : formatPrice(summary.shippingFee, currency)}
                 </span>
               </div>
 
               <div className="flex items-baseline justify-between border-t border-hairline pt-3 text-sm font-semibold">
                 <span>{copy.total}</span>
-                <span id="cart-total-amount" className="font-mono-tech text-xl">
-                  {formatCurrencyUsd(summary.total)}
+                <span
+                  id="cart-total-amount"
+                  className={`font-mono-tech ${currency === 'VND' ? 'text-base' : 'text-xl'}`}
+                >
+                  {formatPrice(summary.total, currency)}
                 </span>
               </div>
             </div>

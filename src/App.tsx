@@ -12,7 +12,27 @@ import {
   saveCartToStorage,
   type CartItem
 } from './engines/cart';
-import { playAluminumDetentClick } from './engines/audioEngine';
+import {
+  playAluminumDetentClick,
+  type DspProfileId
+} from './engines/audioEngine';
+import {
+  computeRoomCalibrationMetrics,
+  createEqBandsForProfile,
+  SWEET_SPOT_POSITION,
+  type AudioStemId,
+  type EqBandConfig,
+  type ListenerPosition,
+  type RoomMaterialId
+} from './engines/acoustics';
+import {
+  buildCollectorSpecSheet,
+  downloadJsonFile,
+  toggleCompareSku,
+  type CurrencyCode
+} from './engines/commerce';
+import type { OrderCertificate } from './engines/checkout';
+import type { StudioLightingMoodId } from './components/AetherStage3D';
 import { Header } from './components/Header';
 import { MagneticCursor } from './components/MagneticCursor';
 import { HeroConfigurator } from './components/HeroConfigurator';
@@ -21,6 +41,7 @@ import { AcousticAnatomy } from './components/AcousticAnatomy';
 import { SpatialAuditionLab } from './components/SpatialAuditionLab';
 import { CollectionGallery } from './components/CollectionGallery';
 import { ProductQuickView } from './components/ProductQuickView';
+import { HardwareCompareDrawer } from './components/HardwareCompareDrawer';
 import { CartDrawer } from './components/CartDrawer';
 import { CheckoutModal } from './components/CheckoutModal';
 import { Footer } from './components/Footer';
@@ -31,14 +52,29 @@ type ThemeMode = 'obsidian' | 'alabaster';
 
 export function App() {
   const [locale, setLocale] = useState<Locale>('en');
+  const [currency, setCurrency] = useState<CurrencyCode>('USD');
   const [theme, setTheme] = useState<ThemeMode>('obsidian');
   const [soundEnabled, setSoundEnabled] = useState<boolean>(false);
+
+  // Bespoke 3D Configurator state
   const [finishId, setFinishId] = useState<FinishId>('obsidian');
   const [standId, setStandId] = useState<StandId>('isolator');
+  const [engraving, setEngraving] = useState<string>('');
+  const [lightingMood, setLightingMood] = useState<StudioLightingMoodId>('obsidian');
 
+  // Acoustic & Room Calibration Lab state
+  const [dspProfile, setDspProfile] = useState<DspProfileId>('flat');
+  const [stemId, setStemId] = useState<AudioStemId>('chamber-rhodes');
+  const [eqBands, setEqBands] = useState<EqBandConfig[]>(() => createEqBandsForProfile('flat'));
+  const [roomMaterial, setRoomMaterial] = useState<RoomMaterialId>('cedar');
+  const [listenerPos, setListenerPos] = useState<ListenerPosition>({ ...SWEET_SPOT_POSITION });
+
+  // Commerce, Compare Drawer & Bag state
   const [cartState, dispatchCart] = useReducer(cartReducer, undefined, () =>
     loadCartFromStorage()
   );
+  const [compareIds, setCompareIds] = useState<string[]>(['aether-one', 'aether-arc']);
+  const [compareOpen, setCompareOpen] = useState(false);
   const [bagOpen, setBagOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [bagPulseKey, setBagPulseKey] = useState(0);
@@ -111,13 +147,14 @@ export function App() {
 
   // Pause background Lenis when overlays are open
   useEffect(() => {
-    const modalActive = bagOpen || checkoutOpen || quickViewState.product !== null;
+    const modalActive =
+      bagOpen || checkoutOpen || compareOpen || quickViewState.product !== null;
     if (modalActive) {
       lenisRef.current?.stop();
     } else {
       lenisRef.current?.start();
     }
-  }, [bagOpen, checkoutOpen, quickViewState.product]);
+  }, [bagOpen, checkoutOpen, compareOpen, quickViewState.product]);
 
   const handleDetentClick = useCallback(
     (pitch = 1) => {
@@ -180,6 +217,48 @@ export function App() {
     setBagPulseKey((k) => k + 1);
   }, []);
 
+  const handleToggleCompare = useCallback((productId: string) => {
+    setCompareIds((prev) => toggleCompareSku(prev, productId).ids);
+  }, []);
+
+  const handleExportSpecSheet = useCallback(
+    (cert?: OrderCertificate | null) => {
+      const metrics = computeRoomCalibrationMetrics(listenerPos, roomMaterial);
+      const sheet = buildCollectorSpecSheet({
+        finishId,
+        standId,
+        engraving,
+        lightingMood,
+        currency,
+        acousticCalibration: {
+          dspProfile,
+          stemId,
+          roomMaterialId: roomMaterial,
+          listenerPosition: listenerPos,
+          metrics,
+          parametricEq: eqBands
+        },
+        certificate: cert ?? null
+      });
+      const filename = cert
+        ? `aether-certificate-${cert.serialNumber.toLowerCase()}.json`
+        : `aether-one-${finishId}-spec-sheet-v2.json`;
+      downloadJsonFile(filename, sheet);
+    },
+    [
+      finishId,
+      standId,
+      engraving,
+      lightingMood,
+      currency,
+      dspProfile,
+      stemId,
+      roomMaterial,
+      listenerPos,
+      eqBands
+    ]
+  );
+
   return (
     <div className="studio-grain surface-primary min-h-screen text-[var(--text-primary)]">
       <MagneticCursor copy={copy.cursor} />
@@ -191,6 +270,11 @@ export function App() {
           handleDetentClick(1.05);
           setLocale(loc);
         }}
+        currency={currency}
+        onCurrencyChange={(cur) => {
+          handleDetentClick(1.08);
+          setCurrency(cur);
+        }}
         theme={theme}
         onThemeToggle={handleThemeToggle}
         soundEnabled={soundEnabled}
@@ -198,6 +282,11 @@ export function App() {
           const next = !soundEnabled;
           setSoundEnabled(next);
           if (next) playAluminumDetentClick(true, 1.15);
+        }}
+        compareCount={compareIds.length}
+        onOpenCompare={() => {
+          handleDetentClick(1.08);
+          setCompareOpen(true);
         }}
         bagCount={cartSummary.itemCount}
         bagPulseKey={bagPulseKey}
@@ -214,14 +303,20 @@ export function App() {
           copy={copy.hero}
           locale={locale}
           theme={theme}
+          currency={currency}
           finishId={finishId}
           onFinishChange={setFinishId}
           standId={standId}
           onStandChange={setStandId}
+          engraving={engraving}
+          onEngravingChange={setEngraving}
+          lightingMood={lightingMood}
+          onLightingMoodChange={setLightingMood}
           onAddBespoke={(item) => {
             handleAddToBag(item);
             setBagOpen(true);
           }}
+          onExportSpecSheet={() => handleExportSpecSheet(null)}
           onDetentClick={handleDetentClick}
         />
 
@@ -233,18 +328,35 @@ export function App() {
           theme={theme}
           finishId={finishId}
           standId={standId}
+          engraving={engraving}
+          lightingMood={lightingMood}
           onDetentClick={handleDetentClick}
         />
 
         <SpatialAuditionLab
           copy={copy.audition}
+          locale={locale}
           theme={theme}
+          dspProfile={dspProfile}
+          onDspProfileChange={setDspProfile}
+          stemId={stemId}
+          onStemChange={setStemId}
+          eqBands={eqBands}
+          onEqBandsChange={setEqBands}
+          roomMaterial={roomMaterial}
+          onRoomMaterialChange={setRoomMaterial}
+          listenerPos={listenerPos}
+          onListenerPosChange={setListenerPos}
           onDetentClick={handleDetentClick}
         />
 
         <CollectionGallery
           copy={copy.collection}
           locale={locale}
+          currency={currency}
+          compareIds={compareIds}
+          onToggleCompare={handleToggleCompare}
+          onOpenCompare={() => setCompareOpen(true)}
           onQuickView={(product, fin) => setQuickViewState({ product, finish: fin })}
           onAddToBag={handleAddToBag}
           onDetentClick={handleDetentClick}
@@ -259,12 +371,29 @@ export function App() {
         initialFinish={quickViewState.finish}
         copy={copy.quickView}
         locale={locale}
+        currency={currency}
         onClose={() => setQuickViewState((s) => ({ ...s, product: null }))}
         onAddToBag={(item) => {
           handleAddToBag(item);
           setQuickViewState((s) => ({ ...s, product: null }));
           setBagOpen(true);
         }}
+        onDetentClick={handleDetentClick}
+      />
+
+      {/* Side-by-Side Hardware Comparison Drawer (up to 3 SKUs) */}
+      <HardwareCompareDrawer
+        open={compareOpen}
+        compareIds={compareIds}
+        copy={copy.compare}
+        locale={locale}
+        currency={currency}
+        onClose={() => setCompareOpen(false)}
+        onAddSku={(pid) => setCompareIds((prev) => toggleCompareSku(prev, pid).ids)}
+        onRemoveSku={(pid) => setCompareIds((prev) => prev.filter((id) => id !== pid))}
+        onClearAll={() => setCompareIds([])}
+        onLoadPresetTrio={() => setCompareIds(['aether-one', 'aether-arc', 'aether-dac-01'])}
+        onAddToBag={handleAddToBag}
         onDetentClick={handleDetentClick}
       />
 
@@ -275,6 +404,7 @@ export function App() {
         summary={cartSummary}
         copy={copy.cart}
         locale={locale}
+        currency={currency}
         onClose={() => setBagOpen(false)}
         onIncrement={(lineId) => dispatchCart({ type: 'INCREMENT', lineId })}
         onDecrement={(lineId) => dispatchCart({ type: 'DECREMENT', lineId })}
@@ -296,8 +426,10 @@ export function App() {
         summary={cartSummary}
         copy={copy.checkout}
         locale={locale}
+        currency={currency}
         onClose={() => setCheckoutOpen(false)}
         onOrderConfirmed={() => dispatchCart({ type: 'CLEAR_CART' })}
+        onExportCertificateJson={(cert) => handleExportSpecSheet(cert)}
         onDetentClick={handleDetentClick}
       />
     </div>

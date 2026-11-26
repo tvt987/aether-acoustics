@@ -1,7 +1,7 @@
 {
   "name": "aether-acoustics",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "description": "AETHER ACOUSTICS — Ultra-Luxury Spatial Audio & Industrial Hardware Flagship Store & Real-Time 3D Studio Configurator",
   "scripts": {
