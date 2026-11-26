@@ -1,0 +1,256 @@
+@import "tailwindcss";
+
+:root {
+  --font-display: "Syne", "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
+  --font-sans: "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
+  --font-serif: "Cormorant Garamond", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --accent-vermilion: #e04e2b;
+  --accent-brass: #c8a97e;
+  --accent-emerald: #38a87c;
+
+  --vt-x: 50%;
+  --vt-y: 0%;
+  --vt-r: 150vmax;
+}
+
+html[data-theme="obsidian"] {
+  --bg-primary: #0b0b0d;
+  --bg-secondary: #121317;
+  --bg-elevated: #181a20;
+  --bg-glass: rgba(11, 11, 13, 0.74);
+  --bg-card: #131419;
+  --bg-stage: radial-gradient(circle at 50% 42%, #1d2028 0%, #101116 58%, #0a0a0c 100%);
+  --text-primary: #f4f2ed;
+  --text-secondary: #a1a4ae;
+  --text-muted: #6f7380;
+  --border-subtle: rgba(244, 242, 237, 0.09);
+  --border-strong: rgba(244, 242, 237, 0.2);
+  --shadow-ambient: 0 28px 80px rgba(0, 0, 0, 0.55);
+  --surface-inverse: #f4f2ed;
+  --text-inverse: #0b0b0d;
+  color-scheme: dark;
+}
+
+html[data-theme="alabaster"] {
+  --bg-primary: #f4f1ea;
+  --bg-secondary: #ebe7de;
+  --bg-elevated: #ffffff;
+  --bg-glass: rgba(244, 241, 234, 0.8);
+  --bg-card: #faf8f4;
+  --bg-stage: radial-gradient(circle at 50% 42%, #ffffff 0%, #efebe2 60%, #e4dfd3 100%);
+  --text-primary: #121316;
+  --text-secondary: #4c505a;
+  --text-muted: #767a85;
+  --border-subtle: rgba(18, 19, 22, 0.1);
+  --border-strong: rgba(18, 19, 22, 0.24);
+  --shadow-ambient: 0 24px 70px rgba(18, 19, 22, 0.1);
+  --surface-inverse: #121316;
+  --text-inverse: #f4f1ea;
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  scroll-behavior: auto;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  overflow-x: hidden;
+  transition: background-color 0.35s ease, color 0.35s ease;
+}
+
+::selection {
+  background: var(--accent-vermilion);
+  color: #ffffff;
+}
+
+/* View Transitions API Circular Theme Wipe */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(root) {
+  clip-path: circle(0px at var(--vt-x) var(--vt-y));
+  animation: aether-theme-wipe 720ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes aether-theme-wipe {
+  from {
+    clip-path: circle(0px at var(--vt-x) var(--vt-y));
+  }
+  to {
+    clip-path: circle(var(--vt-r) at var(--vt-x) var(--vt-y));
+  }
+}
+
+/* Typography helpers */
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-editorial {
+  font-family: var(--font-serif);
+}
+
+.font-mono-tech {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Architectural hairline utilities */
+.border-hairline {
+  border-color: var(--border-subtle);
+}
+
+.border-hairline-strong {
+  border-color: var(--border-strong);
+}
+
+.surface-primary {
+  background-color: var(--bg-primary);
+}
+
+.surface-secondary {
+  background-color: var(--bg-secondary);
+}
+
+.surface-elevated {
+  background-color: var(--bg-elevated);
+}
+
+.surface-card {
+  background-color: var(--bg-card);
+}
+
+.surface-stage {
+  background: var(--bg-stage);
+}
+
+/* Subtle luxury studio micro-grain overlay */
+.studio-grain::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 40;
+  opacity: 0.028;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.5) 0.5px, transparent 0.5px);
+  background-size: 4px 4px;
+}
+
+/* Marquee animation */
+@keyframes aether-marquee {
+  0% {
+    transform: translate3d(0%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-aether-marquee {
+  display: flex;
+  width: max-content;
+  animation: aether-marquee 38s linear infinite;
+}
+
+.animate-aether-marquee:hover {
+  animation-play-state: paused;
+}
+
+/* 3D Metallic Credit Card perspective */
+.card-3d-scene {
+  perspective: 1200px;
+}
+
+.card-3d-inner {
+  transform-style: preserve-3d;
+  transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.card-3d-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.card-3d-back {
+  transform: rotateY(180deg);
+}
+
+/* Cart pulse ring animation */
+@keyframes bag-pulse {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(224, 78, 43, 0.65);
+  }
+  50% {
+    transform: scale(1.08);
+    box-shadow: 0 0 0 12px rgba(224, 78, 43, 0);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(224, 78, 43, 0);
+  }
+}
+
+.animate-bag-pulse {
+  animation: bag-pulse 600ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Custom sleek scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+
+/* Hide custom cursor on touch/coarse devices */
+@media (hover: none), (pointer: coarse) {
+  .aether-magnetic-cursor {
+    display: none !important;
+  }
+}
+
+/* Print layout for Digital Authenticity Certificate */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #aether-certificate-print,
+  #aether-certificate-print * {
+    visibility: visible;
+  }
+  #aether-certificate-print {
+    position: fixed;
+    inset: 0;
+    background: #ffffff !important;
+    color: #111216 !important;
+    padding: 32px !important;
+    box-shadow: none !important;
+    border: 1px solid #d4d4d8 !important;
+  }
+}
