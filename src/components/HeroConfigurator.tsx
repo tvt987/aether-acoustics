@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   Box,
@@ -35,11 +35,9 @@ import {
   type CurrencyCode
 } from '../engines/commerce';
 import { getSharedAudioEngine } from '../engines/audioEngine';
-import {
-  AetherStage3D,
-  type CameraPresetId,
-  type StudioLightingMoodId
-} from './AetherStage3D';
+import type { CameraPresetId, StudioLightingMoodId } from '../types/studio';
+
+const AetherStage3D = lazy(() => import('./AetherStage3D'));
 
 interface HeroConfiguratorProps {
   copy: CopyBundle['hero'];
@@ -240,7 +238,7 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
               <span className="h-3 w-px bg-[var(--border-strong)]" />
               <span>0.0018% THD+N GaN</span>
               <span className="h-3 w-px bg-[var(--border-strong)]" />
-              <span>HRTF 3D DSP V3.0</span>
+              <span>HRTF 3D DSP V4.0</span>
             </div>
           </div>
         </div>
@@ -324,20 +322,31 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
               </div>
             </div>
 
-            {/* Interactive Three.js WebGL2 Canvas */}
+            {/* Interactive Three.js WebGL2 Canvas (Lazy Code-Split Chunk) */}
             <div className="absolute inset-0">
-              <AetherStage3D
-                finishId={finishId}
-                standId={standId}
-                explodeFactor={effectiveExplodeFactor}
-                wireframeMode={wireframe}
-                cameraPreset={cameraPreset}
-                lightingMood={lightingMood}
-                engravingText={engraving}
-                theme={theme}
-                interactive
-                cursorHint="drag3d"
-              />
+              <Suspense
+                fallback={
+                  <div className="flex h-full w-full flex-col items-center justify-center gap-3">
+                    <div className="h-12 w-12 animate-spin rounded-full border-2 border-[var(--border-strong)] border-t-[var(--accent-vermilion)]" />
+                    <span className="font-mono-tech text-[10px] tracking-[0.22em] text-[var(--text-muted)] uppercase">
+                      INITIALIZING 3D ACOUSTIC STAGE
+                    </span>
+                  </div>
+                }
+              >
+                <AetherStage3D
+                  finishId={finishId}
+                  standId={standId}
+                  explodeFactor={effectiveExplodeFactor}
+                  wireframeMode={wireframe}
+                  cameraPreset={cameraPreset}
+                  lightingMood={lightingMood}
+                  engravingText={engraving}
+                  theme={theme}
+                  interactive
+                  cursorHint="drag3d"
+                />
+              </Suspense>
             </div>
 
             {/* Bottom Controls: 4 Studio Lighting Moods + 4 Smooth Camera Angles + Finish Readout */}

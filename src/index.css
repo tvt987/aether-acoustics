@@ -228,13 +228,6 @@ body {
   border-radius: 999px;
 }
 
-/* Hide custom cursor on touch/coarse devices */
-@media (hover: none), (pointer: coarse) {
-  .aether-magnetic-cursor {
-    display: none !important;
-  }
-}
-
 /* Print layout for Digital Authenticity Certificate */
 @media print {
   body * {

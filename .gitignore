@@ -5,3 +5,6 @@ dist-ssr
 .DS_Store
 coverage
 evidence/*.tmp
+backend/**/bin/
+backend/**/obj/
+TestResults/

@@ -4,6 +4,7 @@ export interface CopyBundle {
   nav: {
     studio: string;
     anatomy: string;
+    roomPhysics: string;
     audition: string;
     collection: string;
     bag: string;
@@ -243,18 +244,19 @@ export const COPY: Record<Locale, CopyBundle> = {
     nav: {
       studio: 'Configurator',
       anatomy: 'Anatomy',
+      roomPhysics: 'Room Physics',
       audition: 'Audition Lab',
       collection: 'Collection',
       bag: 'Bag',
       compare: 'Compare',
-      versionBadge: 'V3.0 PRO',
+      versionBadge: 'V4.0 PRO',
       themeDark: 'Atelier Obsidian',
       themeLight: 'Gallery Alabaster',
       soundOn: 'Tactile Detent On',
       soundOff: 'Tactile Detent Off'
     },
     hero: {
-      eyebrow: 'SERIES 03 / AUDIOPHILE SPATIAL DSP & HARDWARE',
+      eyebrow: 'SERIES 04 / FULL-STACK ACOUSTIC DSP & ROOM PHYSICS',
       titleLine1: 'Sculpted',
       titleItalic: 'Silence.',
       subtitle:
@@ -510,18 +512,19 @@ export const COPY: Record<Locale, CopyBundle> = {
     nav: {
       studio: 'Tùy Biến 3D',
       anatomy: 'Cấu Trúc',
+      roomPhysics: 'Vật Lý Phòng',
       audition: 'Phòng Nghe DSP',
       collection: 'Bộ Sưu Tập',
       bag: 'Túi Hàng',
       compare: 'So Sánh',
-      versionBadge: 'V3.0 PRO',
+      versionBadge: 'V4.0 PRO',
       themeDark: 'Atelier Hắc Diện',
       themeLight: 'Phòng Trưng Bày Thạch Cao',
       soundOn: 'Bật Tiếng Khấc Cơ Khí',
       soundOff: 'Tắt Tiếng Khấc Cơ Khí'
     },
     hero: {
-      eyebrow: 'DÒNG 03 / ÂM THANH KHÔNG GIAN AUDIOPHILE VIP PRO',
+      eyebrow: 'DÒNG 04 / ÂM HỌC SÓNG ĐỨNG & DSP FULL-STACK V4.0',
       titleLine1: 'Điêu Khắc',
       titleItalic: 'Tĩnh Lặng.',
       subtitle:

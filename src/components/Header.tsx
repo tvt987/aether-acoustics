@@ -90,12 +90,13 @@ export const Header: React.FC<HeaderProps> = ({
         </button>
 
         {/* Architectural Section Links */}
-        <nav aria-label="Primary" className="hidden items-center gap-6 lg:flex xl:gap-8">
+        <nav aria-label="Primary" className="hidden items-center gap-5 lg:flex xl:gap-7">
           {[
             { id: 'studio', label: copy.studio, idx: '01' },
             { id: 'anatomy', label: copy.anatomy, idx: '02' },
-            { id: 'audition', label: copy.audition, idx: '03' },
-            { id: 'collection', label: copy.collection, idx: '04' }
+            { id: 'room-acoustics', label: copy.roomPhysics, idx: '03' },
+            { id: 'audition', label: copy.audition, idx: '04' },
+            { id: 'collection', label: copy.collection, idx: '05' }
           ].map((item) => (
             <button
               key={item.id}

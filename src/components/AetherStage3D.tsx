@@ -3,9 +3,9 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { FINISH_OPTIONS, type FinishId, type StandId } from '../data/catalog';
 import { getSharedAudioEngine } from '../engines/audioEngine';
+import type { CameraPresetId, StudioLightingMoodId } from '../types/studio';
 
-export type CameraPresetId = 'hero' | 'crown' | 'core' | 'pedestal' | 'exploded';
-export type StudioLightingMoodId = 'obsidian' | 'daylight' | 'amber' | 'blueprint';
+export type { CameraPresetId, StudioLightingMoodId };
 
 interface AetherStage3DProps {
   finishId: FinishId;
@@ -446,8 +446,7 @@ export const AetherStage3D: React.FC<AetherStage3DProps> = ({
     renderer.toneMappingExposure = 1.42;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.setSize(container.clientWidth || 600, container.clientHeight || 600);
-    container.innerHTML = '';
-    container.appendChild(renderer.domElement);
+    container.replaceChildren(renderer.domElement);
 
     const scene = new THREE.Scene();
 
@@ -1343,3 +1342,5 @@ export const AetherStage3D: React.FC<AetherStage3DProps> = ({
     />
   );
 };
+
+export default AetherStage3D;

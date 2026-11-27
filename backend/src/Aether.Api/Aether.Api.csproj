@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <AssemblyName>Aether.Api</AssemblyName>
+    <RootNamespace>Aether.Api</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Aether.Domain\Aether.Domain.csproj" />
+  </ItemGroup>
+</Project>

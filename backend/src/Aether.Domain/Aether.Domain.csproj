@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Aether.Domain</AssemblyName>
+    <RootNamespace>Aether.Domain</RootNamespace>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,667 @@
+openapi: 3.1.0
+info:
+  title: Aether Acoustics DSP & Bespoke Build API
+  version: 4.0.0
+  summary: Full-stack acoustic physics, Audio EQ Cookbook biquad DSP, and idempotent serialized hardware reservation API.
+  description: |
+    Production .NET 10 Minimal API powering Aether Acoustics v4.0.
+    Provides deterministic Helmholtz standing-wave analysis, 6-octave Sabine & Eyring RT60 modeling,
+    Bolt Area room-ratio scoring, 31-band ISO 1/3-octave cascaded IIR biquad frequency response evaluation,
+    and race-safe idempotent serialized bespoke hardware build reservations.
+  contact:
+    name: Aether Acoustics Engineering
+    url: https://github.com/tvt987/aether-acoustics
+servers:
+  - url: http://localhost:5080
+    description: Local .NET 10 API / Docker Compose backend
+  - url: http://localhost:8080
+    description: Local NGINX reverse proxy gateway
+
+tags:
+  - name: System
+    description: Runtime health and service metadata
+  - name: Catalog
+    description: Reference audiophile hardware catalog and driver telemetry
+  - name: Acoustics
+    description: Room standing-wave physics, Sabine/Eyring RT60, Schroeder frequency, and Bolt Area scoring
+  - name: DSP
+    description: Audio EQ Cookbook biquad IIR cascade frequency & phase synthesis
+  - name: Builds
+    description: Idempotent serialized bespoke hardware build slot reservations
+
+paths:
+  /health:
+    get:
+      tags: [System]
+      operationId: getHealth
+      summary: Service liveness and runtime metadata
+      responses:
+        "200":
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+
+  /api/v1/speakers:
+    get:
+      tags: [Catalog]
+      operationId: listSpeakers
+      summary: Retrieve Aether reference acoustic hardware catalog
+      parameters:
+        - name: category
+          in: query
+          required: false
+          description: Optional category filter (`all`, `speakers`, `personal`, `studio`)
+          schema:
+            type: string
+            enum: [all, speakers, personal, studio]
+      responses:
+        "200":
+          description: Acoustic hardware catalog payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SpeakerCatalogResponse"
+
+  /api/v1/acoustics/room-analyze:
+    post:
+      tags: [Acoustics]
+      operationId: analyzeRoomAcoustics
+      summary: Compute 6-octave Sabine/Eyring RT60, top 10 standing-wave modes, Schroeder frequency, Bolt Area score, and auto-EQ filters
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoomAnalyzeRequest"
+      responses:
+        "200":
+          description: Deterministic room acoustics physics analysis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomAnalyzeResponse"
+        "400":
+          description: Validation error for out-of-range dimensions, preset, or panel counts
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+
+  /api/v1/dsp/biquad-response:
+    post:
+      tags: [DSP]
+      operationId: evaluateBiquadResponse
+      summary: Evaluate cascaded IIR biquad magnitude (dB) and phase (deg) across 31 ISO 1/3-octave frequencies
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BiquadResponseRequest"
+      responses:
+        "200":
+          description: 31-band ISO 1/3-octave frequency response and normalized biquad coefficients
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BiquadResponseResult"
+        "400":
+          description: Invalid filter count, Nyquist violation, or out-of-range Q/gain
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+
+  /api/v1/builds/reserve:
+    post:
+      tags: [Builds]
+      operationId: reserveBuildSlot
+      summary: Reserve a serialized bespoke acoustic hardware build slot idempotently
+      description: |
+        Requires an `Idempotency-Key` header. Concurrency-safe atomic check-and-decrement guarantees
+        at most one winner per serialized slot:
+        - `201 Created`: First valid reservation claiming a build slot.
+        - `200 OK`: Safe idempotent replay for identical `Idempotency-Key` + identical payload fingerprint.
+        - `409 Conflict`: Either `idempotency_payload_mismatch` or `build_slot_exhausted`.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Client-generated unique request key (max 128 chars)
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BuildReservationRequest"
+      responses:
+        "201":
+          description: Serialized build slot newly reserved
+          headers:
+            Location:
+              description: Resource URI of the created reservation
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BuildReservationRecord"
+        "200":
+          description: Idempotent replay of an existing reservation for identical key + payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BuildReservationRecord"
+        "400":
+          description: Missing Idempotency-Key or invalid request payload
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "404":
+          description: Referenced acoustic SKU does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "409":
+          description: Build slot exhausted or Idempotency-Key reused with different payload
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      required: [status, service, version, runtime, timestampUtc]
+      properties:
+        status:
+          type: string
+          example: healthy
+        service:
+          type: string
+          example: aether-acoustics-api
+        version:
+          type: string
+          example: 4.0.0
+        runtime:
+          type: string
+          example: .NET 10
+        timestampUtc:
+          type: string
+          format: date-time
+
+    SpeakerDriverSpecs:
+      type: object
+      required: [tweeter, midrange, woofer, amplification, enclosureMaterial]
+      properties:
+        tweeter:
+          type: string
+        midrange:
+          type: string
+        woofer:
+          type: string
+        amplification:
+          type: string
+        enclosureMaterial:
+          type: string
+
+    SpeakerCatalogItem:
+      type: object
+      required:
+        - id
+        - code
+        - name
+        - category
+        - tagline
+        - driverSpecs
+        - sensitivityDbWm
+        - impedanceOhms
+        - frequencyRange
+        - thdPct
+        - maxSplDb
+        - weightKg
+        - priceUsd
+        - initialBuildSlots
+        - availableFinishes
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        name:
+          type: string
+        category:
+          type: string
+        tagline:
+          type: string
+        driverSpecs:
+          $ref: "#/components/schemas/SpeakerDriverSpecs"
+        sensitivityDbWm:
+          type: number
+        impedanceOhms:
+          type: integer
+        frequencyRange:
+          type: string
+        thdPct:
+          type: number
+        maxSplDb:
+          type: number
+        weightKg:
+          type: number
+        priceUsd:
+          type: number
+        initialBuildSlots:
+          type: integer
+        availableFinishes:
+          type: array
+          items:
+            type: string
+
+    SpeakerCatalogResponse:
+      type: object
+      required: [count, category, items]
+      properties:
+        count:
+          type: integer
+        category:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SpeakerCatalogItem"
+
+    RoomAnalyzeRequest:
+      type: object
+      required: [lengthMeters, widthMeters, heightMeters, surfacePreset]
+      properties:
+        lengthMeters:
+          type: number
+          minimum: 3.0
+          maximum: 10.0
+          example: 5.6
+        widthMeters:
+          type: number
+          minimum: 2.5
+          maximum: 8.0
+          example: 4.2
+        heightMeters:
+          type: number
+          minimum: 2.4
+          maximum: 4.5
+          example: 2.9
+        surfacePreset:
+          type: string
+          enum: [bare-concrete, timber-living-room, treated-mastering-suite]
+          example: timber-living-room
+        bassTraps:
+          type: integer
+          minimum: 0
+          maximum: 16
+          default: 0
+        broadbandAbsorbers:
+          type: integer
+          minimum: 0
+          maximum: 24
+          default: 0
+        qrdDiffusers:
+          type: integer
+          minimum: 0
+          maximum: 16
+          default: 0
+
+    OctaveBandRt60Result:
+      type: object
+      required:
+        - band
+        - freqHz
+        - baselineAlpha
+        - treatedAlpha
+        - baselineSabineSec
+        - baselineEyringSec
+        - treatedSabineSec
+        - treatedEyringSec
+        - inMasteringTarget
+      properties:
+        band:
+          type: string
+        freqHz:
+          type: integer
+        baselineAlpha:
+          type: number
+        treatedAlpha:
+          type: number
+        baselineSabineSec:
+          type: number
+        baselineEyringSec:
+          type: number
+        treatedSabineSec:
+          type: number
+        treatedEyringSec:
+          type: number
+        inMasteringTarget:
+          type: boolean
+
+    StandingWaveModeResult:
+      type: object
+      required: [nx, ny, nz, label, type, axisLabel, freqHz, order, excessDb, clustered]
+      properties:
+        nx:
+          type: integer
+        ny:
+          type: integer
+        nz:
+          type: integer
+        label:
+          type: string
+        type:
+          type: string
+          enum: [axial, tangential]
+        axisLabel:
+          type: string
+        freqHz:
+          type: number
+        order:
+          type: integer
+        excessDb:
+          type: number
+        clustered:
+          type: boolean
+
+    BoltAreaResult:
+      type: object
+      required: [ratioWidthToHeight, ratioLengthToHeight, ratioLabel, insideBoltArea, score, grade, degenerateWarning]
+      properties:
+        ratioWidthToHeight:
+          type: number
+        ratioLengthToHeight:
+          type: number
+        ratioLabel:
+          type: string
+        insideBoltArea:
+          type: boolean
+        score:
+          type: integer
+        grade:
+          type: string
+          enum: [A+, A, B, C, D]
+        degenerateWarning:
+          type: boolean
+
+    AutoEqFilterResult:
+      type: object
+      required: [id, type, freqHz, gainDb, q, targetModeLabel, targetModeType]
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum: [peaking]
+        freqHz:
+          type: number
+        gainDb:
+          type: number
+        q:
+          type: number
+        targetModeLabel:
+          type: string
+        targetModeType:
+          type: string
+          enum: [axial, tangential]
+
+    RoomAnalyzeResponse:
+      type: object
+      required:
+        - lengthMeters
+        - widthMeters
+        - heightMeters
+        - surfacePreset
+        - bassTraps
+        - broadbandAbsorbers
+        - qrdDiffusers
+        - volumeM3
+        - surfaceAreaM2
+        - bands
+        - baselineMidRt60Sec
+        - treatedMidRt60Sec
+        - rt60ReductionPct
+        - bandsInMasteringTarget
+        - baselineSchroederHz
+        - schroederFrequencyHz
+        - bolt
+        - topModes
+        - autoEqFilters
+      properties:
+        lengthMeters:
+          type: number
+        widthMeters:
+          type: number
+        heightMeters:
+          type: number
+        surfacePreset:
+          type: string
+        bassTraps:
+          type: integer
+        broadbandAbsorbers:
+          type: integer
+        qrdDiffusers:
+          type: integer
+        volumeM3:
+          type: number
+        surfaceAreaM2:
+          type: number
+        bands:
+          type: array
+          items:
+            $ref: "#/components/schemas/OctaveBandRt60Result"
+        baselineMidRt60Sec:
+          type: number
+        treatedMidRt60Sec:
+          type: number
+        rt60ReductionPct:
+          type: number
+        bandsInMasteringTarget:
+          type: integer
+        baselineSchroederHz:
+          type: number
+        schroederFrequencyHz:
+          type: number
+        bolt:
+          $ref: "#/components/schemas/BoltAreaResult"
+        topModes:
+          type: array
+          items:
+            $ref: "#/components/schemas/StandingWaveModeResult"
+        autoEqFilters:
+          type: array
+          items:
+            $ref: "#/components/schemas/AutoEqFilterResult"
+
+    BiquadFilterSpec:
+      type: object
+      required: [type, frequencyHz, gainDb, q]
+      properties:
+        type:
+          type: string
+          enum: [peaking, lowshelf, highshelf]
+        frequencyHz:
+          type: number
+          exclusiveMinimum: 10
+        gainDb:
+          type: number
+          minimum: -24
+          maximum: 24
+        q:
+          type: number
+          minimum: 0.15
+          maximum: 24
+
+    BiquadResponseRequest:
+      type: object
+      required: [filters]
+      properties:
+        sampleRateHz:
+          type: integer
+          minimum: 22050
+          maximum: 192000
+          default: 48000
+        filters:
+          type: array
+          minItems: 1
+          maxItems: 16
+          items:
+            $ref: "#/components/schemas/BiquadFilterSpec"
+
+    BiquadCoefficientsResult:
+      type: object
+      required: [filterIndex, type, frequencyHz, gainDb, q, b0, b1, b2, a1, a2]
+      properties:
+        filterIndex:
+          type: integer
+        type:
+          type: string
+        frequencyHz:
+          type: number
+        gainDb:
+          type: number
+        q:
+          type: number
+        b0:
+          type: number
+        b1:
+          type: number
+        b2:
+          type: number
+        a1:
+          type: number
+        a2:
+          type: number
+
+    BiquadFrequencyPoint:
+      type: object
+      required: [frequencyHz, magnitudeDb, phaseDeg]
+      properties:
+        frequencyHz:
+          type: number
+        magnitudeDb:
+          type: number
+        phaseDeg:
+          type: number
+
+    BiquadResponseResult:
+      type: object
+      required: [sampleRateHz, filterCount, peakBoostDb, maxCutDb, points, coefficients]
+      properties:
+        sampleRateHz:
+          type: integer
+        filterCount:
+          type: integer
+        peakBoostDb:
+          type: number
+        maxCutDb:
+          type: number
+        points:
+          type: array
+          items:
+            $ref: "#/components/schemas/BiquadFrequencyPoint"
+        coefficients:
+          type: array
+          items:
+            $ref: "#/components/schemas/BiquadCoefficientsResult"
+
+    BuildReservationRequest:
+      type: object
+      required: [skuId, finishId, standId, customerEmail]
+      properties:
+        skuId:
+          type: string
+          example: aether-one
+        finishId:
+          type: string
+          enum: [obsidian, aluminum, champagne, ceramic]
+        standId:
+          type: string
+          enum: [isolator, pedestal]
+        engraving:
+          type: string
+          maxLength: 16
+          nullable: true
+        customerEmail:
+          type: string
+          format: email
+
+    BuildReservationRecord:
+      type: object
+      required:
+        - reservationId
+        - idempotencyKey
+        - skuId
+        - skuName
+        - finishId
+        - standId
+        - engraving
+        - customerEmail
+        - serialNumber
+        - slotNumber
+        - remainingSlots
+        - unitPriceUsd
+        - reservedAtUtc
+        - idempotentReplay
+      properties:
+        reservationId:
+          type: string
+        idempotencyKey:
+          type: string
+        skuId:
+          type: string
+        skuName:
+          type: string
+        finishId:
+          type: string
+        standId:
+          type: string
+        engraving:
+          type: string
+        customerEmail:
+          type: string
+        serialNumber:
+          type: string
+        slotNumber:
+          type: integer
+        remainingSlots:
+          type: integer
+        unitPriceUsd:
+          type: number
+        reservedAtUtc:
+          type: string
+          format: date-time
+        idempotentReplay:
+          type: boolean
+
+    ProblemDetails:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        errorCode:
+          type: string
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string

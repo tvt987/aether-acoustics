@@ -1,9 +1,9 @@
 {
   "name": "aether-acoustics",
   "private": true,
-  "version": "3.0.0",
+  "version": "4.0.0",
   "type": "module",
-  "description": "AETHER ACOUSTICS v3.0 AUDIOPHILE SUPER VIP PRO — 3D Spatial Audio DSP Lab, HRTF Radar, Sabine/Eyring Room Simulator & Flagship Hardware Store",
+  "description": "AETHER ACOUSTICS v4.0 — Full-Stack Acoustic DSP, Room Standing-Wave Physics & 3D Studio Flagship Monorepo",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",

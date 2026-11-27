@@ -1,9 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ANATOMY_LAYERS, type FinishId, type StandId } from '../data/catalog';
 import type { CopyBundle, Locale } from '../i18n/copy';
-import { AetherStage3D, type StudioLightingMoodId } from './AetherStage3D';
+import type { StudioLightingMoodId } from '../types/studio';
+
+const AetherStage3D = lazy(() => import('./AetherStage3D'));
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -175,17 +177,25 @@ export const AcousticAnatomy: React.FC<AcousticAnatomyProps> = ({
 
               {/* Real-Time Scroll-Synchronized 3D Exploded Viewport */}
               <div className="relative h-[440px] sm:h-[540px]">
-                <AetherStage3D
-                  finishId={finishId}
-                  standId={standId}
-                  explodeFactor={scrollExplode}
-                  cameraPreset={scrollExplode > 0.35 ? 'exploded' : 'hero'}
-                  lightingMood={lightingMood}
-                  engravingText={engraving}
-                  theme={theme}
-                  activeLayerIndex={activeIdx}
-                  cursorHint="drag3d"
-                />
+                <Suspense
+                  fallback={
+                    <div className="flex h-full w-full items-center justify-center font-mono-tech text-[10px] tracking-[0.2em] text-[var(--text-muted)] uppercase">
+                      LOADING EXPLODED ASSEMBLY
+                    </div>
+                  }
+                >
+                  <AetherStage3D
+                    finishId={finishId}
+                    standId={standId}
+                    explodeFactor={scrollExplode}
+                    cameraPreset={scrollExplode > 0.35 ? 'exploded' : 'hero'}
+                    lightingMood={lightingMood}
+                    engravingText={engraving}
+                    theme={theme}
+                    activeLayerIndex={activeIdx}
+                    cursorHint="drag3d"
+                  />
+                </Suspense>
 
                 {/* Vertical Elevation Axis Ruler HUD */}
                 <div className="pointer-events-none absolute top-8 right-5 bottom-8 hidden flex-col items-end justify-between font-mono-tech text-[9px] tracking-[0.16em] text-[var(--text-muted)] sm:flex">

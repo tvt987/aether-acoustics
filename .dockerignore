@@ -1,0 +1,10 @@
+node_modules
+dist
+.git
+.github
+evidence
+backend/src/*/bin
+backend/src/*/obj
+backend/tests/*/bin
+backend/tests/*/obj
+*.log

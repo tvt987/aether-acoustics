@@ -1,4 +1,13 @@
-import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import React, {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState
+} from 'react';
 import Lenis from 'lenis';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -13,6 +22,7 @@ import {
   type CartItem
 } from './engines/cart';
 import {
+  getSharedAudioEngine,
   playAluminumDetentClick,
   type DspProfileId
 } from './engines/audioEngine';
@@ -31,28 +41,64 @@ import {
   type SurfaceMaterialId
 } from './engines/spatialAcoustics';
 import {
+  mapAutoEqToFiveBandStudioEq,
+  type AutoEqFilter
+} from './engines/roomAcousticsEngine';
+import {
   buildCollectorSpecSheet,
   downloadJsonFile,
   toggleCompareSku,
   type CurrencyCode
 } from './engines/commerce';
 import type { OrderCertificate } from './engines/checkout';
-import type { StudioLightingMoodId } from './components/AetherStage3D';
+import type { StudioLightingMoodId } from './types/studio';
 import { Header } from './components/Header';
 import { HeroConfigurator } from './components/HeroConfigurator';
 import { CraftMarquee } from './components/CraftMarquee';
-import { AcousticAnatomy } from './components/AcousticAnatomy';
-import { SpatialAuditionLab } from './components/SpatialAuditionLab';
-import { CollectionGallery } from './components/CollectionGallery';
-import { ProductQuickView } from './components/ProductQuickView';
-import { HardwareCompareDrawer } from './components/HardwareCompareDrawer';
-import { CartDrawer } from './components/CartDrawer';
-import { CheckoutModal } from './components/CheckoutModal';
 import { Footer } from './components/Footer';
+
+// Code-split below-the-fold sections & modal/drawer overlays to keep initial entry lean
+const AcousticAnatomy = lazy(() =>
+  import('./components/AcousticAnatomy').then((m) => ({ default: m.AcousticAnatomy }))
+);
+const RoomAcousticsLab = lazy(() => import('./components/RoomAcousticsLab'));
+const SpatialAuditionLab = lazy(() =>
+  import('./components/SpatialAuditionLab').then((m) => ({ default: m.SpatialAuditionLab }))
+);
+const CollectionGallery = lazy(() =>
+  import('./components/CollectionGallery').then((m) => ({ default: m.CollectionGallery }))
+);
+const ProductQuickView = lazy(() =>
+  import('./components/ProductQuickView').then((m) => ({ default: m.ProductQuickView }))
+);
+const HardwareCompareDrawer = lazy(() =>
+  import('./components/HardwareCompareDrawer').then((m) => ({
+    default: m.HardwareCompareDrawer
+  }))
+);
+const CartDrawer = lazy(() =>
+  import('./components/CartDrawer').then((m) => ({ default: m.CartDrawer }))
+);
+const CheckoutModal = lazy(() =>
+  import('./components/CheckoutModal').then((m) => ({ default: m.CheckoutModal }))
+);
 
 gsap.registerPlugin(ScrollTrigger);
 
 type ThemeMode = 'obsidian' | 'alabaster';
+
+const SectionSkeleton: React.FC<{ label: string }> = ({ label }) => (
+  <div className="border-b border-hairline py-20">
+    <div className="mx-auto flex max-w-[1440px] items-center justify-center px-4 sm:px-8">
+      <div className="surface-card flex items-center gap-3 rounded-full border border-hairline px-5 py-2.5">
+        <span className="h-2 w-2 animate-pulse rounded-full bg-[var(--accent-vermilion)]" />
+        <span className="font-mono-tech text-[10px] tracking-[0.2em] text-[var(--text-muted)] uppercase">
+          {label}
+        </span>
+      </div>
+    </div>
+  </div>
+);
 
 export function App() {
   const [locale, setLocale] = useState<Locale>('en');
@@ -66,7 +112,7 @@ export function App() {
   const [engraving, setEngraving] = useState<string>('');
   const [lightingMood, setLightingMood] = useState<StudioLightingMoodId>('obsidian');
 
-  // Acoustic, HRTF Radar & Room Calibration Lab state (v3.0 Audiophile Pro)
+  // Acoustic, HRTF Radar & Room Calibration Lab state (v4.0 Full-Stack DSP)
   const [dspProfile, setDspProfile] = useState<DspProfileId>('flat');
   const [stemId, setStemId] = useState<AudioStemId>('chamber-rhodes');
   const [eqBands, setEqBands] = useState<EqBandConfig[]>(() => createEqBandsForProfile('flat'));
@@ -233,6 +279,14 @@ export function App() {
     setCompareIds((prev) => toggleCompareSku(prev, productId).ids);
   }, []);
 
+  const handleApplyRoomAutoEq = useCallback((filters: AutoEqFilter[]) => {
+    setEqBands((prev) => {
+      const next = mapAutoEqToFiveBandStudioEq(filters, prev);
+      getSharedAudioEngine().setEqBands(next);
+      return next;
+    });
+  }, []);
+
   const handleExportSpecSheet = useCallback(
     (cert?: OrderCertificate | null) => {
       const metrics = computeRoomCalibrationMetrics(listenerPos, roomMaterial);
@@ -254,7 +308,7 @@ export function App() {
       });
       const filename = cert
         ? `aether-certificate-${cert.serialNumber.toLowerCase()}.json`
-        : `aether-one-${finishId}-spec-sheet-v3.json`;
+        : `aether-one-${finishId}-spec-sheet-v4.json`;
       downloadJsonFile(filename, sheet);
     },
     [
@@ -336,129 +390,162 @@ export function App() {
 
         <CraftMarquee items={copy.marquee} />
 
-        <AcousticAnatomy
-          copy={copy.anatomy}
-          locale={locale}
-          theme={theme}
-          finishId={finishId}
-          standId={standId}
-          engraving={engraving}
-          lightingMood={lightingMood}
-          onDetentClick={handleDetentClick}
-        />
+        <Suspense fallback={<SectionSkeleton label="LOADING ACOUSTIC ANATOMY" />}>
+          <AcousticAnatomy
+            copy={copy.anatomy}
+            locale={locale}
+            theme={theme}
+            finishId={finishId}
+            standId={standId}
+            engraving={engraving}
+            lightingMood={lightingMood}
+            onDetentClick={handleDetentClick}
+          />
+        </Suspense>
 
-        <SpatialAuditionLab
-          copy={copy.audition}
-          locale={locale}
-          currency={currency}
-          theme={theme}
-          dspProfile={dspProfile}
-          onDspProfileChange={setDspProfile}
-          stemId={stemId}
-          onStemChange={setStemId}
-          eqBands={eqBands}
-          onEqBandsChange={setEqBands}
-          roomMaterial={roomMaterial}
-          onRoomMaterialChange={setRoomMaterial}
-          listenerPos={listenerPos}
-          onListenerPosChange={setListenerPos}
-          speakerToeInDeg={speakerToeInDeg}
-          onSpeakerToeInChange={setSpeakerToeInDeg}
-          speakerSeparationM={speakerSeparationM}
-          onSpeakerSeparationChange={setSpeakerSeparationM}
-          hrtfEnabled={hrtfEnabled}
-          onHrtfToggle={() => setHrtfEnabled((v) => !v)}
-          roomDimensions={roomDimensions}
-          onRoomDimensionsChange={setRoomDimensions}
-          surfaceMaterialId={surfaceMaterialId}
-          onSurfaceMaterialChange={setSurfaceMaterialId}
-          ampWatts={ampWatts}
-          onAmpWattsChange={setAmpWatts}
-          onDetentClick={handleDetentClick}
-        />
+        <Suspense fallback={<SectionSkeleton label="LOADING ROOM STANDING-WAVE PHYSICS LAB" />}>
+          <RoomAcousticsLab
+            locale={locale}
+            theme={theme}
+            onApplyAutoEq={handleApplyRoomAutoEq}
+            onDetentClick={handleDetentClick}
+          />
+        </Suspense>
 
-        <CollectionGallery
-          copy={copy.collection}
-          locale={locale}
-          currency={currency}
-          compareIds={compareIds}
-          onToggleCompare={handleToggleCompare}
-          onOpenCompare={() => setCompareOpen(true)}
-          onQuickView={(product, fin) => setQuickViewState({ product, finish: fin })}
-          onAddToBag={handleAddToBag}
-          onDetentClick={handleDetentClick}
-        />
+        <Suspense fallback={<SectionSkeleton label="LOADING SPATIAL DSP AUDITION LAB" />}>
+          <SpatialAuditionLab
+            copy={copy.audition}
+            locale={locale}
+            currency={currency}
+            theme={theme}
+            dspProfile={dspProfile}
+            onDspProfileChange={setDspProfile}
+            stemId={stemId}
+            onStemChange={setStemId}
+            eqBands={eqBands}
+            onEqBandsChange={setEqBands}
+            roomMaterial={roomMaterial}
+            onRoomMaterialChange={setRoomMaterial}
+            listenerPos={listenerPos}
+            onListenerPosChange={setListenerPos}
+            speakerToeInDeg={speakerToeInDeg}
+            onSpeakerToeInChange={setSpeakerToeInDeg}
+            speakerSeparationM={speakerSeparationM}
+            onSpeakerSeparationChange={setSpeakerSeparationM}
+            hrtfEnabled={hrtfEnabled}
+            onHrtfToggle={() => setHrtfEnabled((v) => !v)}
+            roomDimensions={roomDimensions}
+            onRoomDimensionsChange={setRoomDimensions}
+            surfaceMaterialId={surfaceMaterialId}
+            onSurfaceMaterialChange={setSurfaceMaterialId}
+            ampWatts={ampWatts}
+            onAmpWattsChange={setAmpWatts}
+            onDetentClick={handleDetentClick}
+          />
+        </Suspense>
+
+        <Suspense fallback={<SectionSkeleton label="LOADING REFERENCE HARDWARE COLLECTION" />}>
+          <CollectionGallery
+            copy={copy.collection}
+            locale={locale}
+            currency={currency}
+            compareIds={compareIds}
+            onToggleCompare={handleToggleCompare}
+            onOpenCompare={() => setCompareOpen(true)}
+            onQuickView={(product, fin) => setQuickViewState({ product, finish: fin })}
+            onAddToBag={handleAddToBag}
+            onDetentClick={handleDetentClick}
+          />
+        </Suspense>
       </main>
 
       <Footer copy={copy.footer} />
 
-      {/* Product Detail Quick-View Drawer */}
-      <ProductQuickView
-        product={quickViewState.product}
-        initialFinish={quickViewState.finish}
-        copy={copy.quickView}
-        locale={locale}
-        currency={currency}
-        onClose={() => setQuickViewState((s) => ({ ...s, product: null }))}
-        onAddToBag={(item) => {
-          handleAddToBag(item);
-          setQuickViewState((s) => ({ ...s, product: null }));
-          setBagOpen(true);
-        }}
-        onDetentClick={handleDetentClick}
-      />
+      {/* Lazy-Mounted Product Detail Quick-View Drawer */}
+      {quickViewState.product !== null && (
+        <Suspense fallback={null}>
+          <ProductQuickView
+            product={quickViewState.product}
+            initialFinish={quickViewState.finish}
+            copy={copy.quickView}
+            locale={locale}
+            currency={currency}
+            onClose={() => setQuickViewState((s) => ({ ...s, product: null }))}
+            onAddToBag={(item) => {
+              handleAddToBag(item);
+              setQuickViewState((s) => ({ ...s, product: null }));
+              setBagOpen(true);
+            }}
+            onDetentClick={handleDetentClick}
+          />
+        </Suspense>
+      )}
 
-      {/* Side-by-Side Hardware Comparison Drawer (up to 3 SKUs) */}
-      <HardwareCompareDrawer
-        open={compareOpen}
-        compareIds={compareIds}
-        copy={copy.compare}
-        locale={locale}
-        currency={currency}
-        onClose={() => setCompareOpen(false)}
-        onAddSku={(pid) => setCompareIds((prev) => toggleCompareSku(prev, pid).ids)}
-        onRemoveSku={(pid) => setCompareIds((prev) => prev.filter((id) => id !== pid))}
-        onClearAll={() => setCompareIds([])}
-        onLoadPresetTrio={() => setCompareIds(['aether-one', 'aether-arc', 'aether-dac-01'])}
-        onAddToBag={handleAddToBag}
-        onDetentClick={handleDetentClick}
-      />
+      {/* Lazy-Mounted Hardware Comparison Drawer (up to 3 SKUs) */}
+      {compareOpen && (
+        <Suspense fallback={null}>
+          <HardwareCompareDrawer
+            open={compareOpen}
+            compareIds={compareIds}
+            copy={copy.compare}
+            locale={locale}
+            currency={currency}
+            onClose={() => setCompareOpen(false)}
+            onAddSku={(pid) => setCompareIds((prev) => toggleCompareSku(prev, pid).ids)}
+            onRemoveSku={(pid) => setCompareIds((prev) => prev.filter((id) => id !== pid))}
+            onClearAll={() => setCompareIds([])}
+            onLoadPresetTrio={() =>
+              setCompareIds(['aether-one', 'aether-arc', 'aether-dac-01'])
+            }
+            onAddToBag={handleAddToBag}
+            onDetentClick={handleDetentClick}
+          />
+        </Suspense>
+      )}
 
-      {/* Slide-Over Shopping Bag Drawer */}
-      <CartDrawer
-        open={bagOpen}
-        items={cartState.items}
-        summary={cartSummary}
-        copy={copy.cart}
-        locale={locale}
-        currency={currency}
-        onClose={() => setBagOpen(false)}
-        onIncrement={(lineId) => dispatchCart({ type: 'INCREMENT', lineId })}
-        onDecrement={(lineId) => dispatchCart({ type: 'DECREMENT', lineId })}
-        onRemove={(lineId) => dispatchCart({ type: 'REMOVE_ITEM', lineId })}
-        onApplyVoucher={(code) => dispatchCart({ type: 'APPLY_VOUCHER', code })}
-        onRemoveVoucher={() => dispatchCart({ type: 'REMOVE_VOUCHER' })}
-        onProceedCheckout={() => {
-          setBagOpen(false);
-          setCheckoutOpen(true);
-        }}
-        onExplore={() => handleNavClick('collection')}
-        onDetentClick={handleDetentClick}
-      />
+      {/* Lazy-Mounted Shopping Bag Drawer */}
+      {bagOpen && (
+        <Suspense fallback={null}>
+          <CartDrawer
+            open={bagOpen}
+            items={cartState.items}
+            summary={cartSummary}
+            copy={copy.cart}
+            locale={locale}
+            currency={currency}
+            onClose={() => setBagOpen(false)}
+            onIncrement={(lineId) => dispatchCart({ type: 'INCREMENT', lineId })}
+            onDecrement={(lineId) => dispatchCart({ type: 'DECREMENT', lineId })}
+            onRemove={(lineId) => dispatchCart({ type: 'REMOVE_ITEM', lineId })}
+            onApplyVoucher={(code) => dispatchCart({ type: 'APPLY_VOUCHER', code })}
+            onRemoveVoucher={() => dispatchCart({ type: 'REMOVE_VOUCHER' })}
+            onProceedCheckout={() => {
+              setBagOpen(false);
+              setCheckoutOpen(true);
+            }}
+            onExplore={() => handleNavClick('collection')}
+            onDetentClick={handleDetentClick}
+          />
+        </Suspense>
+      )}
 
-      {/* 3-Step Express Checkout & Digital Authenticity Certificate */}
-      <CheckoutModal
-        open={checkoutOpen}
-        items={cartState.items}
-        summary={cartSummary}
-        copy={copy.checkout}
-        locale={locale}
-        currency={currency}
-        onClose={() => setCheckoutOpen(false)}
-        onOrderConfirmed={() => dispatchCart({ type: 'CLEAR_CART' })}
-        onExportCertificateJson={(cert) => handleExportSpecSheet(cert)}
-        onDetentClick={handleDetentClick}
-      />
+      {/* Lazy-Mounted 3-Step Express Checkout & Digital Authenticity Certificate */}
+      {checkoutOpen && (
+        <Suspense fallback={null}>
+          <CheckoutModal
+            open={checkoutOpen}
+            items={cartState.items}
+            summary={cartSummary}
+            copy={copy.checkout}
+            locale={locale}
+            currency={currency}
+            onClose={() => setCheckoutOpen(false)}
+            onOrderConfirmed={() => dispatchCart({ type: 'CLEAR_CART' })}
+            onExportCertificateJson={(cert) => handleExportSpecSheet(cert)}
+            onDetentClick={handleDetentClick}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }
