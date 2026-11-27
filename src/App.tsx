@@ -39,7 +39,6 @@ import {
 import type { OrderCertificate } from './engines/checkout';
 import type { StudioLightingMoodId } from './components/AetherStage3D';
 import { Header } from './components/Header';
-import { MagneticCursor } from './components/MagneticCursor';
 import { HeroConfigurator } from './components/HeroConfigurator';
 import { CraftMarquee } from './components/CraftMarquee';
 import { AcousticAnatomy } from './components/AcousticAnatomy';
@@ -274,8 +273,6 @@ export function App() {
 
   return (
     <div className="studio-grain surface-primary min-h-screen text-[var(--text-primary)]">
-      <MagneticCursor copy={copy.cursor} />
-
       <Header
         copy={copy.nav}
         locale={locale}
