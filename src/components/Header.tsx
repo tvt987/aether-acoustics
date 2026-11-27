@@ -90,22 +90,23 @@ export const Header: React.FC<HeaderProps> = ({
         </button>
 
         {/* Architectural Section Links */}
-        <nav aria-label="Primary" className="hidden items-center gap-5 lg:flex xl:gap-7">
+        <nav aria-label="Primary" className="hidden items-center gap-4 xl:flex">
           {[
             { id: 'studio', label: copy.studio, idx: '01' },
             { id: 'anatomy', label: copy.anatomy, idx: '02' },
             { id: 'room-acoustics', label: copy.roomPhysics, idx: '03' },
-            { id: 'audition', label: copy.audition, idx: '04' },
-            { id: 'collection', label: copy.collection, idx: '05' }
+            { id: 'speaker-placement', label: copy.placementCad, idx: '04' },
+            { id: 'audition', label: copy.audition, idx: '05' },
+            { id: 'collection', label: copy.collection, idx: '06' }
           ].map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => onNavClick(item.id)}
-              className="group flex items-center gap-1.5 text-xs font-medium tracking-[0.14em] text-[var(--text-secondary)] uppercase transition-colors hover:text-[var(--text-primary)]"
+              className="group flex shrink-0 items-center gap-1 whitespace-nowrap text-[10px] font-medium tracking-[0.08em] text-[var(--text-secondary)] uppercase transition-colors hover:text-[var(--text-primary)] xl:text-[11px] xl:tracking-[0.1em]"
               data-cursor="explore"
             >
-              <span className="font-mono-tech text-[10px] text-[var(--text-muted)] transition-colors group-hover:text-[var(--accent-vermilion)]">
+              <span className="font-mono-tech hidden text-[10px] text-[var(--text-muted)] transition-colors group-hover:text-[var(--accent-vermilion)] xl:inline">
                 {item.idx}
               </span>
               <span>{item.label}</span>
@@ -191,7 +192,7 @@ export const Header: React.FC<HeaderProps> = ({
             }`}
           >
             <Columns3 className="h-3.5 w-3.5" />
-            <span className="font-mono-tech hidden text-[10px] font-semibold tracking-[0.12em] uppercase xl:inline">
+            <span className="font-mono-tech hidden text-[10px] font-semibold tracking-[0.12em] uppercase 2xl:inline">
               {copy.compare}
             </span>
             <span

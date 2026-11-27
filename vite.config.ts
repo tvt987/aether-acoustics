@@ -27,7 +27,10 @@ export default defineConfig({
           if (id.includes('node_modules/lucide-react') || id.includes('node_modules/zod')) {
             return 'ui';
           }
-          if (id.includes('/src/engines/') || id.includes('\\src\\engines\\')) {
+          if (
+            (id.includes('/src/engines/') || id.includes('\\src\\engines\\')) &&
+            !id.includes('speakerPlacementEngine')
+          ) {
             return 'engines';
           }
           return undefined;

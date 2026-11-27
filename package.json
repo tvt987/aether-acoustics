@@ -1,9 +1,9 @@
 {
   "name": "aether-acoustics",
   "private": true,
-  "version": "4.0.0",
+  "version": "5.0.0",
   "type": "module",
-  "description": "AETHER ACOUSTICS v4.0 — Full-Stack Acoustic DSP, Room Standing-Wave Physics & 3D Studio Flagship Monorepo",
+  "description": "AETHER ACOUSTICS v5.0 — Nordic Studio Speaker Placement SBIR CAD Floorplan, Stereo Imaging Precision & .NET 10 Acoustic Monorepo",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",

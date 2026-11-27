@@ -5,6 +5,7 @@ export interface CopyBundle {
     studio: string;
     anatomy: string;
     roomPhysics: string;
+    placementCad: string;
     audition: string;
     collection: string;
     bag: string;
@@ -242,21 +243,22 @@ export interface CopyBundle {
 export const COPY: Record<Locale, CopyBundle> = {
   en: {
     nav: {
-      studio: 'Configurator',
+      studio: 'Studio',
       anatomy: 'Anatomy',
-      roomPhysics: 'Room Physics',
-      audition: 'Audition Lab',
+      roomPhysics: 'Room Lab',
+      placementCad: 'SBIR CAD',
+      audition: 'Audition',
       collection: 'Collection',
       bag: 'Bag',
       compare: 'Compare',
-      versionBadge: 'V4.0 PRO',
+      versionBadge: 'V5.0 PRO',
       themeDark: 'Atelier Obsidian',
       themeLight: 'Gallery Alabaster',
       soundOn: 'Tactile Detent On',
       soundOff: 'Tactile Detent Off'
     },
     hero: {
-      eyebrow: 'SERIES 04 / FULL-STACK ACOUSTIC DSP & ROOM PHYSICS',
+      eyebrow: 'SERIES 05 / SBIR PLACEMENT CAD, ROOM PHYSICS & ACOUSTIC DSP',
       titleLine1: 'Sculpted',
       titleItalic: 'Silence.',
       subtitle:
@@ -298,10 +300,10 @@ export const COPY: Record<Locale, CopyBundle> = {
       shippingNoteSuffix: '.'
     },
     marquee: [
-      'SERIES 03 / BINAURAL HRTF 3D SPATIAL SOUNDSTAGE',
+      'SERIES 05 / CARDAS GOLDEN-RATIO SBIR 2D PLACEMENT CAD',
       '0.0018% THD+N CLASS-D GaN REFERENCE STAGE',
       'MULTI-BAND SABINE & EYRING RT60 ROOM SIMULATOR',
-      '20HZ – 20KHZ LIVE DSP ROOM-CORRECTION CURVE',
+      'EQUILATERAL 60° STEREO TRIANGLE & SUB-MS ITD PRECISION',
       '5-BAND REAL-TIME PARAMETRIC BIQUAD DSP ENGINE',
       'MBBANK VIETQR BESPOKE COMMISSION & SERIALIZED CERT'
     ],
@@ -510,21 +512,22 @@ export const COPY: Record<Locale, CopyBundle> = {
   },
   vi: {
     nav: {
-      studio: 'Tùy Biến 3D',
+      studio: 'Studio 3D',
       anatomy: 'Cấu Trúc',
-      roomPhysics: 'Vật Lý Phòng',
-      audition: 'Phòng Nghe DSP',
+      roomPhysics: 'Phòng Âm',
+      placementCad: 'CAD SBIR',
+      audition: 'DSP Lab',
       collection: 'Bộ Sưu Tập',
       bag: 'Túi Hàng',
       compare: 'So Sánh',
-      versionBadge: 'V4.0 PRO',
+      versionBadge: 'V5.0 PRO',
       themeDark: 'Atelier Hắc Diện',
       themeLight: 'Phòng Trưng Bày Thạch Cao',
       soundOn: 'Bật Tiếng Khấc Cơ Khí',
       soundOff: 'Tắt Tiếng Khấc Cơ Khí'
     },
     hero: {
-      eyebrow: 'DÒNG 04 / ÂM HỌC SÓNG ĐỨNG & DSP FULL-STACK V4.0',
+      eyebrow: 'DÒNG 05 / CAD BỐ TRÍ LOA SBIR, SÓNG ĐỨNG & DSP V5.0',
       titleLine1: 'Điêu Khắc',
       titleItalic: 'Tĩnh Lặng.',
       subtitle:
@@ -566,10 +569,10 @@ export const COPY: Record<Locale, CopyBundle> = {
       shippingNoteSuffix: '.'
     },
     marquee: [
-      'DÒNG 03 / TRƯỜNG ÂM BINAURAL HRTF 3D THỰC TẾ',
+      'DÒNG 05 / CAD BỐ TRÍ LOA TỶ LỆ VÀNG CARDAS & SBIR',
       '0.0018% THD+N KHUẾCH ĐẠI CLASS-D GaN THAM CHIẾU',
       'MÔ PHỎNG RT60 ĐA DẢI SABINE & EYRING',
-      'ĐỒ THỊ ĐÁP TUYẾN 20HZ – 20KHZ & HIỆU CHỈNH DSP',
+      'TAM GIÁC STEREO ĐỀU 60° & ĐO TRỄ LIÊN TAI ITD',
       'BỘ CÂN CHỈNH PARAMETRIC EQ 5 BĂNG TẦN THỰC',
       'ĐẶT CHẾ TÁC QUA MBBANK VIETQR & CHỨNG THƯ SỐ SERI'
     ],

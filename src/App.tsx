@@ -62,6 +62,7 @@ const AcousticAnatomy = lazy(() =>
   import('./components/AcousticAnatomy').then((m) => ({ default: m.AcousticAnatomy }))
 );
 const RoomAcousticsLab = lazy(() => import('./components/RoomAcousticsLab'));
+const SpeakerPlacementLab = lazy(() => import('./components/SpeakerPlacementLab'));
 const SpatialAuditionLab = lazy(() =>
   import('./components/SpatialAuditionLab').then((m) => ({ default: m.SpatialAuditionLab }))
 );
@@ -239,18 +240,27 @@ export function App() {
       document.documentElement.style.setProperty('--vt-y', `${y}px`);
       document.documentElement.style.setProperty('--vt-r', `${maxR}px`);
 
+      const syncThemeAndLighting = () => {
+        setTheme(nextTheme);
+        setLightingMood((prev) => {
+          if (nextTheme === 'alabaster' && prev === 'obsidian') return 'daylight';
+          if (nextTheme === 'obsidian' && prev === 'daylight') return 'obsidian';
+          return prev;
+        });
+      };
+
       if (
         typeof document.startViewTransition === 'function' &&
         !window.matchMedia('(prefers-reduced-motion: reduce)').matches
       ) {
         document.startViewTransition(() => {
           flushSync(() => {
-            setTheme(nextTheme);
+            syncThemeAndLighting();
           });
           document.documentElement.setAttribute('data-theme', nextTheme);
         });
       } else {
-        setTheme(nextTheme);
+        syncThemeAndLighting();
       }
     },
     [theme, handleDetentClick]
@@ -308,7 +318,7 @@ export function App() {
       });
       const filename = cert
         ? `aether-certificate-${cert.serialNumber.toLowerCase()}.json`
-        : `aether-one-${finishId}-spec-sheet-v4.json`;
+        : `aether-one-${finishId}-spec-sheet-v5.json`;
       downloadJsonFile(filename, sheet);
     },
     [
@@ -408,6 +418,14 @@ export function App() {
             locale={locale}
             theme={theme}
             onApplyAutoEq={handleApplyRoomAutoEq}
+            onDetentClick={handleDetentClick}
+          />
+        </Suspense>
+
+        <Suspense fallback={<SectionSkeleton label="LOADING SPEAKER PLACEMENT & SBIR CAD STUDIO" />}>
+          <SpeakerPlacementLab
+            locale={locale}
+            theme={theme}
             onDetentClick={handleDetentClick}
           />
         </Suspense>

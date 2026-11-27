@@ -238,7 +238,7 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
               <span className="h-3 w-px bg-[var(--border-strong)]" />
               <span>0.0018% THD+N GaN</span>
               <span className="h-3 w-px bg-[var(--border-strong)]" />
-              <span>HRTF 3D DSP V4.0</span>
+              <span>HRTF 3D DSP V5.0</span>
             </div>
           </div>
         </div>
@@ -441,7 +441,7 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
                   <Compass className="h-4 w-4 text-[var(--accent-brass)]" />
                   <div className="text-right">
                     <div className="font-mono-tech text-[9px] tracking-[0.18em] opacity-65 uppercase">
-                      AETH-01 V3.0 / {selectedFinish.id.toUpperCase()}
+                      AETH-01 V5.0 / {selectedFinish.id.toUpperCase()}
                     </div>
                     <div className="text-xs font-medium">
                       {locale === 'en' ? selectedFinish.nameEn : selectedFinish.nameVi}
@@ -458,7 +458,7 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
               <div className="flex items-center justify-between border-b border-hairline pb-3.5">
                 <div>
                   <span className="font-mono-tech text-[10px] tracking-[0.2em] text-[var(--accent-vermilion)] uppercase">
-                    AETHER ONE · SERIES 03 PRO
+                    AETHER ONE · SERIES 05 PRO
                   </span>
                   <h2 className="font-display mt-0.5 text-xl font-semibold tracking-[-0.01em]">
                     {copy.configuratorTitle}
@@ -621,7 +621,7 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
                         color: finishId !== 'obsidian' ? '#121316' : '#f4f2ed'
                       }}
                     >
-                      AETH-01 / V3.0
+                      AETH-01 / V5.0
                     </span>
                   </div>
                   <div

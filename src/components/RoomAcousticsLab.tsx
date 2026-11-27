@@ -681,7 +681,7 @@ export const RoomAcousticsLab: React.FC<RoomAcousticsLabProps> = ({
                 </div>
               </div>
 
-              <div className="w-full overflow-hidden rounded-xl border border-hairline bg-[var(--bg-secondary)]/60 p-2">
+              <div className="cad-viewport w-full overflow-hidden rounded-xl border border-hairline p-2">
                 <svg
                   id="room-mode-spectrum-svg"
                   viewBox={`0 0 ${MODE_CHART_W} ${MODE_CHART_H}`}
@@ -753,14 +753,14 @@ export const RoomAcousticsLab: React.FC<RoomAcousticsLabProps> = ({
                           y1={MODE_PAD.top}
                           x2={schroederX}
                           y2={MODE_CHART_H - MODE_PAD.bottom}
-                          stroke="#38BDF8"
+                          stroke="var(--accent-sky)"
                           strokeWidth={1.3}
                           strokeDasharray="4 3"
                         />
                         <text
                           x={Math.min(MODE_CHART_W - MODE_PAD.right - 4, schroederX + 5)}
                           y={MODE_PAD.top + 11}
-                          fill="#38BDF8"
+                          fill="var(--accent-sky)"
                           fontSize="9"
                           fontFamily="var(--font-mono)"
                           fontWeight="600"
@@ -844,7 +844,7 @@ export const RoomAcousticsLab: React.FC<RoomAcousticsLabProps> = ({
                 </div>
               </div>
 
-              <div className="w-full overflow-hidden rounded-xl border border-hairline bg-[var(--bg-secondary)]/60 p-2">
+              <div className="cad-viewport w-full overflow-hidden rounded-xl border border-hairline p-2">
                 <svg
                   id="room-rt60-curve-svg"
                   viewBox={`0 0 ${RT60_CHART_W} ${RT60_CHART_H}`}
@@ -864,7 +864,7 @@ export const RoomAcousticsLab: React.FC<RoomAcousticsLabProps> = ({
                   />
                   <text
                     x={RT60_CHART_W - RT60_PAD.right - 4}
-                    y={targetTopY - 4}
+                    y={RT60_PAD.top + 10}
                     textAnchor="end"
                     fill="var(--accent-emerald)"
                     fontSize="8.5"

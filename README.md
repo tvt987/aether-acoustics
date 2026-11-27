@@ -1,11 +1,11 @@
-# AETHER ACOUSTICS v4.0
+# AETHER ACOUSTICS v5.0
 
-**Full-Stack Acoustic DSP, Room Standing-Wave Physics & 3D Studio Flagship Monorepo**
+**Nordic Studio Speaker Placement SBIR CAD Floorplan, Stereo Imaging Precision & `.NET 10` Acoustic Monorepo**
 
 Live Studio Showcase: **[https://tvt987.github.io/aether-acoustics/](https://tvt987.github.io/aether-acoustics/)**  
 OpenAPI 3.1 Contract: **[docs/openapi.yaml](docs/openapi.yaml)** | Architecture Decisions: **[ADR-001](docs/ADR-001-Sabine-Eyring-Room-Acoustics-And-Biquad-DSP.md)** · **[ADR-002](docs/ADR-002-Idempotent-Bespoke-Build-Reservation.md)**
 
-Engineered by **Truong Van Tinh (`tvt987`)** — uniting Nordic-Industrial audiophile hardware craftsmanship (inspired by Bang & Olufsen, Teenage Engineering, and Dieter Rams) with real Helmholtz room-mode physics, Audio EQ Cookbook biquad DSP synthesis, code-split WebGL2 3D rendering, and a production `.NET 10` Minimal API.
+Engineered by **Truong Van Tinh (`tvt987`)** — uniting Nordic-Industrial audiophile hardware craftsmanship (inspired by Bang & Olufsen, Genelec, and Dieter Rams) with interactive 2D Speaker Placement & SBIR CAD physics, Cardas Golden-Ratio optimization, Helmholtz room standing-wave physics, Audio EQ Cookbook biquad DSP synthesis, code-split WebGL2 3D rendering in both Obsidian Studio & Alabaster Daylight Gallery themes, and a production `.NET 10` Minimal API.
 
 ---
 
@@ -14,9 +14,10 @@ Engineered by **Truong Van Tinh (`tvt987`)** — uniting Nordic-Industrial audio
 ```mermaid
 flowchart LR
     subgraph Client["Browser Client (React 19 + TypeScript + Vite 6)"]
-        UI["Nordic-Industrial Studio UI\n(59.09 kB Initial Entry JS)"]
-        Stage3D["Lazy Three.js PBR 3D Stage\n(ACESFilmic + RoomEnvironment)"]
+        UI["Nordic Studio UI\n(Obsidian & Alabaster Gallery · 59.67 kB Entry JS)"]
+        Stage3D["Lazy Three.js PBR 3D Stage\n(ACESFilmic + RoomEnvironment + Daylight Sync)"]
         RoomLab["Lazy Room Standing-Wave Lab\n(Helmholtz + Sabine/Eyring + Bolt)"]
+        SbirCad["Lazy Speaker Placement SBIR CAD\n(2D Draggable Blueprint + Cardas + ITD)"]
         WebAudio["Native Web Audio DSP Engine\n(Biquad + Convolver + HRTF)"]
     end
 
@@ -24,9 +25,10 @@ flowchart LR
         Nginx["NGINX 1.27 Alpine\nStrict CSP + Immutable Assets + /api Proxy"]
     end
 
-    subgraph Backend[".NET 10 Acoustic DSP & Build API"]
+    subgraph Backend[".NET 10 Acoustic DSP & Build API (v5.0.0)"]
         Catalog["GET /api/v1/speakers\nReference Driver Catalog"]
         RoomApi["POST /api/v1/acoustics/room-analyze\n6-Octave RT60 + Top 10 Modes + Auto-EQ"]
+        SbirApi["POST /api/v1/acoustics/placement-sbir\nSBIR Nulls + 60° Stereo + ITD + Cardas cm"]
         DspApi["POST /api/v1/dsp/biquad-response\n31-Band ISO 1/3-Octave Cascade"]
         BuildApi["POST /api/v1/builds/reserve\nIdempotent Serialized Slot Lock"]
     end
@@ -38,10 +40,12 @@ flowchart LR
 
     UI --> Stage3D
     UI --> RoomLab
+    UI --> SbirCad
     RoomLab -- "Sync Auto-EQ" --> WebAudio
     Client --> Nginx
     Nginx --> Catalog
     Nginx --> RoomApi
+    Nginx --> SbirApi
     Nginx --> DspApi
     Nginx --> BuildApi
     BuildApi --> PG
@@ -52,30 +56,32 @@ flowchart LR
 
 ## Core Engineering Pillars
 
-### 1. Room Axial Standing-Wave & Acoustic Treatment Optimizer (`src/engines/roomAcousticsEngine.ts` + lazy `RoomAcousticsLab.tsx`)
-- **Interactive Enclosure & Treatment Controls**: Real-time sliders for `Length (3.0–10.0m)`, `Width (2.5–8.0m)`, `Height (2.4–4.5m)`, 3 surface absorption presets (`Bare Concrete`, `Timber Living Room`, `Treated Mastering Suite`), and acoustic panel counts (`Bass Traps 0–16`, `Broadband Absorbers 0–24`, `QRD Diffusers 0–16`) plus deterministic **Auto-Optimize Panels** targeting the `0.25s–0.45s` Mastering Band.
-- **Exact Acoustic Physics**:
-  - **Helmholtz Standing-Wave Modes**: $f_{n_x,n_y,n_z} = \frac{c}{2}\sqrt{(n_x/L)^2 + (n_y/W)^2 + (n_z/H)^2}$ across Axial and Tangential harmonics up to `300 Hz` with degenerate modal clustering detection.
-  - **Dual Sabine & Norris-Eyring 6-Octave RT60 (`125Hz–4kHz`)**: Exponential surface-replacement panel damping guarantees universal $RT_{60,\text{Eyring}} \le RT_{60,\text{Sabine}}$ and strict monotonic drop with added panels.
-  - **Schroeder Crossover Frequency**: $f_s = 2000\sqrt{RT_{60}/V}$ separating modal vs diffuse sound fields.
-  - **Bolt Area Room-Ratio Grading (`A+`–`D`)**: Ray-cast polygon check against Richard H. Bolt's (1946) optimal ratio envelope with cubic/degenerate ratio penalties.
-  - **Auto-Correction IIR Parametric EQ**: Synthesizes 3–5 surgical peaking cuts (`-2.0` to `-9.5 dB`, `Q 4.0–10.0`) using exact Robert Bristow-Johnson Audio EQ Cookbook coefficients — syncable live into the Web Audio DSP Lab or exportable as `.JSON`.
-- **Dual Responsive Inline SVG Plots**: Standing-wave mode spectrum (`20Hz–300Hz` log axis) overlaid with the live cascaded biquad Auto-EQ curve, paired with the 6-octave before/after Sabine & Eyring RT60 curve against the shaded `0.25s–0.45s` Mastering Band.
+### 1. Interactive Speaker Placement & SBIR 2D CAD Studio (`src/engines/speakerPlacementEngine.ts` + lazy `SpeakerPlacementLab.tsx`)
+- **Pointer-Draggable 2D Top-Down Listening Room Blueprint**: Adjust room width (`3.5–7.5m`), length (`4.0–9.0m`), front-wall distance (`d_front`), side-wall distance (`d_side`), toe-in angle (`0°–35°`), and listener sweet-spot position directly on the SVG architectural CAD or via precision sliders.
+- **Exact Acoustic Boundary Physics**:
+  - **Quarter-Wave SBIR Cancellation Nulls**: $f_{\text{null}} = \frac{c}{4 d}$ computed independently for front and side boundaries with spherical path-length reflection attenuation and baffle-step directivity roll-off.
+  - **Cardas Golden-Ratio Placement Solver (`0–100`, `A+`–`D`)**: 1-click **"Optimize Cardas Golden-Ratio Placement"** shifts both primary front and side SBIR nulls cleanly out of the critical `80–250 Hz` upper-bass punch band with non-overlapping $\phi = 1.618$ boundary stagger and an exact `60.0°` equilateral stereo triangle.
+  - **Stereo Imaging Symmetry & Inter-Aural Time Delay (ITD `ms`)**: Live Law-of-Cosines apex geometry, directional toe-in convergence rays, signed/unsigned ITD ($\text{ITD} = \frac{|r_R - r_L|}{c} \times 1000$), rear-wall clearance telemetry, and live `30–400 Hz` SVG Acoustic Frequency Dip Curve overlaid with the Cardas target curve.
+  - **Exact cm Placement Blueprint & JSON Export**: Outputs millimeter-accurate Left/Right/Listener `(x, y)` coordinates in centimeters matching the `.NET 10` backend solver.
 
-### 2. Production `.NET 10` Acoustic DSP & Custom Build API (`backend/`)
+### 2. Room Axial Standing-Wave & Acoustic Treatment Optimizer (`src/engines/roomAcousticsEngine.ts` + lazy `RoomAcousticsLab.tsx`)
+- **Helmholtz Standing-Wave Modes** ($f_{n_x,n_y,n_z} = \frac{c}{2}\sqrt{(n_x/L)^2 + (n_y/W)^2 + (n_z/H)^2}$), **6-Octave Sabine & Norris-Eyring RT60**, **Schroeder Crossover ($f_s$)**, **Bolt Area Ratio Grading (`A+`–`D`)**, deterministic **Auto-Optimize Panels** targeting the `0.25s–0.45s` Mastering Band, and **Auto-Correction IIR Parametric EQ** synced directly into the Web Audio DSP Lab.
+
+### 3. Production `.NET 10` Acoustic DSP & Custom Build API (`backend/`)
 Built with strict `net10.0`, `Nullable=enable`, `TreatWarningsAsErrors=true`, Clean Domain separation (`Aether.Domain` + `Aether.Api` + `Aether.Api.Tests`), RFC 7807 `ProblemDetails`, and hardened security headers:
 
 | Method & Route | Description | Key Guarantees |
 |---|---|---|
-| `GET /health` | Liveness probe & runtime telemetry | `200 OK` JSON + security headers |
+| `GET /health` | Liveness probe & runtime telemetry (`v5.0.0`) | `200 OK` JSON + hardened security headers |
 | `GET /api/v1/speakers` | Acoustic catalog (`?category=` filter) | Driver specs, sensitivity `dB/W/m`, impedance, pricing |
 | `POST /api/v1/acoustics/room-analyze` | 6-band Sabine/Eyring RT60, top 10 modes, $f_s$, Bolt score, Auto-EQ | Strict bounds validation (`400 ProblemDetails`) |
+| `POST /api/v1/acoustics/placement-sbir` | Front/side SBIR nulls, 60° equilateral error, ITD ms, Cardas score, 36-pt dip curve & optimal cm coordinates | Closed-loop verified bounds & non-overlapping Cardas cm solver |
 | `POST /api/v1/dsp/biquad-response` | Cascaded Audio EQ Cookbook magnitude (dB) & phase across 31 ISO 1/3-octave bands | Nyquist guard + Jury-stable normalized IIR coefficients |
-| `POST /api/v1/builds/reserve` | Idempotent bespoke serialized build slot reservation (`Idempotency-Key` required) | Atomic race lock: `1× 201 Created` + `N-1× 409 Conflict` on final slot, `200 OK` safe replay on identical key+payload, `409 Conflict` on mutated payload |
+| `POST /api/v1/builds/reserve` | Idempotent bespoke serialized build slot reservation (`Idempotency-Key` required) | Atomic race lock: `1× 201 Created` + `9× 409 Conflict` under 10-way parallel contention |
 
-### 3. Code-Split 3D PBR Studio, Spatial Audition Lab & Bespoke Commerce
-- **Aggressive Lazy Code-Splitting**: `AetherStage3D` (`three`), `AcousticAnatomy`, `RoomAcousticsLab`, `SpatialAuditionLab`, `CollectionGallery`, and all modal/drawer overlays (`ProductQuickView`, `HardwareCompareDrawer`, `CartDrawer`, `CheckoutModal`) are lazy-loaded via `React.lazy` + `Suspense` and Vite `manualChunks`.
-- **Security & UX Hygiene**: Strict Content-Security-Policy & `Referrer-Policy: strict-origin-when-cross-origin`, zero `dangerouslySetInnerHTML`/`innerHTML`/`eval`, crisp native pointer ergonomics (zero custom mouse cursors), zero UI emojis, full `EN / VI` localization, and Obsidian/Alabaster circular View-Transition themes.
+### 4. Alabaster Daylight Gallery & Obsidian Studio Modes + Code-Split 3D PBR Stage
+- **Theme-Synced Architectural Showroom**: Circular View-Transitions toggle smoothly switches between **Atelier Obsidian** and **Alabaster Daylight Gallery** — synchronizing WCAG-tuned burnished brass/emerald/cerulean accents, museum plinth card depth, CAD viewport paper surfaces, and auto-syncing the lazy Three.js 3D hardware stage into sunlit Gallery Daylight lighting.
+- **Security & Ergonomics**: Strict Content-Security-Policy & `Referrer-Policy: strict-origin-when-cross-origin`, real MBBank VietQR bespoke reservation (`970422`), zero `dangerouslySetInnerHTML`/`innerHTML`/`eval`, zero custom mouse cursors, zero UI emojis, and full `EN / VI` localization.
 
 ---
 
@@ -83,10 +89,10 @@ Built with strict `net10.0`, `Nullable=enable`, `TreatWarningsAsErrors=true`, Cl
 
 | Verification Gate | Command / Target | Verified Result |
 |---|---|---|
-| **Gate 1 — Frontend Unit Tests** | `npm test` (Vitest) | **85 / 85 passed** (`8` test suites, including `26` new deterministic room-physics & biquad DSP tests) |
-| **Gate 2 — Production Bundle Split** | `npm run build` (`tsc -b && vite build`) | **0 errors** — Initial entry `index.js` dropped from `531.26 kB` -> **`59.09 kB` (`19.24 kB gzip`)** (`-88.9%`); lazy `three` chunk `479.54 kB` (`120.07 kB gzip`); lazy `RoomAcousticsLab` `26.35 kB` |
-| **Gate 3 — `.NET 10` Backend Suite** | `dotnet test backend/Aether.sln` | **25 / 25 passed** (`0` warnings, `0` errors under `TreatWarningsAsErrors=true`), including **10-way concurrent build slot race test (`1× 201 Created`, `9× 409 Conflict`)** |
-| **Gate 4 — Headless Playwright E2E** | `vite preview` @ `1440x900` & `390x844` | **`0` console errors · `0` page errors · `0` failed requests · `0px` horizontal overflow**; live Bare Concrete (`2.33s`) -> Auto-Optimize (`0.34s`), Cube Bolt Grade (`D`), Sync Auto-EQ, Theme Wipe & CSP verified |
+| **Gate 1 — Frontend Unit Tests** | `npm test` (Vitest) | **110 / 110 passed** (`9` test suites, including `25` new SBIR & Cardas placement physics tests + `26` room physics tests) |
+| **Gate 2 — Production Bundle Split** | `npm run build` (`tsc -b && vite build`) | **0 errors** — Initial entry `index.js` **`59.67 kB` (`19.46 kB gzip`)** (`< 75 kB`); lazy `SpeakerPlacementLab` `44.59 kB` (`11.08 kB gzip`); lazy `RoomAcousticsLab` `26.34 kB`; lazy `three` `479.54 kB` (`120.07 kB gzip`) |
+| **Gate 3 — `.NET 10` Backend Suite** | `dotnet test backend/Aether.sln` | **39 / 39 passed** (`0` warnings, `0` errors under `TreatWarningsAsErrors=true`), including `14` new `/api/v1/acoustics/placement-sbir` integration tests & 10-way build slot race test |
+| **Gate 4 — Headless Playwright E2E** | `vite preview` @ `1440x900` & `390x844` | **`0` console errors · `0` page errors · `0` failed requests · `0px` horizontal overflow**; live SBIR baseline (`34/100`, `112.8 / 107.2 Hz`, `0.63 ms` ITD) -> Cardas Optimize (`98/100 A+`, `39.9 / 65.0 Hz`, `0.00 ms` ITD, `60.0°` triangle), Room RT60 (`2.33s` -> `0.34s`), Alabaster/Obsidian toggle & Strict CSP verified |
 
 ---
 
@@ -120,23 +126,25 @@ dotnet run --project backend/src/Aether.Api/Aether.Api.csproj
 aether-acoustics/
 ├── src/
 │   ├── components/
+│   │   ├── SpeakerPlacementLab.tsx     # Lazy v5.0 Interactive 2D SBIR CAD & Cardas Optimizer
 │   │   ├── RoomAcousticsLab.tsx        # Lazy v4.0 Standing-Wave & Sabine/Eyring Optimizer
 │   │   ├── AetherStage3D.tsx           # Lazy Three.js PBR 3D Hardware Monolith
 │   │   ├── SpatialAuditionLab.tsx      # Lazy Web Audio DSP, HRTF Radar & THD Suite
 │   │   └── ...                         # Configurator, Anatomy, Gallery & Lazy Drawers
 │   ├── engines/
+│   │   ├── speakerPlacementEngine.ts   # Quarter-Wave SBIR, Cardas Golden Ratio & ITD Physics
 │   │   ├── roomAcousticsEngine.ts      # Helmholtz, Sabine/Eyring, Bolt & Audio EQ Cookbook
-│   │   └── __tests__/                  # 85 deterministic Vitest unit tests
+│   │   └── __tests__/                  # 110 deterministic Vitest unit tests
 │   └── types/studio.ts                 # Lightweight shared 3D studio union types
 ├── backend/
 │   ├── Aether.sln
 │   ├── Directory.Build.props           # net10.0, Nullable=enable, TreatWarningsAsErrors=true
 │   ├── Dockerfile                      # Multi-stage .NET 10 SDK -> non-root ASP.NET runtime
-│   ├── src/Aether.Domain/              # Physics, Biquad DSP, Catalog & Idempotent Reservation
+│   ├── src/Aether.Domain/              # Room Physics, SBIR Placement, Biquad DSP & Reservations
 │   ├── src/Aether.Api/                 # Minimal API endpoints, validation & security headers
-│   └── tests/Aether.Api.Tests/         # 25 xUnit + WebApplicationFactory<Program> tests
+│   └── tests/Aether.Api.Tests/         # 39 xUnit + WebApplicationFactory<Program> tests
 ├── docs/
-│   ├── openapi.yaml                    # OpenAPI 3.1.0 contract matching all live routes
+│   ├── openapi.yaml                    # OpenAPI 3.1.0 contract matching all live v5.0 routes
 │   ├── ADR-001-Sabine-Eyring-Room-Acoustics-And-Biquad-DSP.md
 │   └── ADR-002-Idempotent-Bespoke-Build-Reservation.md
 ├── Dockerfile                          # Multi-stage Node 22 -> NGINX 1.27 Alpine

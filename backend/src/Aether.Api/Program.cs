@@ -35,6 +35,7 @@ builder.Services.AddCors(options =>
 
 builder.Services.AddSingleton<ISpeakerCatalogService, SpeakerCatalogService>();
 builder.Services.AddSingleton<IRoomAcousticsService, RoomAcousticsService>();
+builder.Services.AddSingleton<ISpeakerPlacementSbirService, SpeakerPlacementSbirService>();
 builder.Services.AddSingleton<IBiquadDspService, BiquadDspService>();
 builder.Services.AddSingleton<IBuildReservationService, InMemoryBuildReservationService>();
 
@@ -56,7 +57,7 @@ app.MapGet("/health", () => Results.Ok(new
 {
     status = "healthy",
     service = "aether-acoustics-api",
-    version = "4.0.0",
+    version = "5.0.0",
     runtime = ".NET 10",
     timestampUtc = DateTimeOffset.UtcNow
 }));
@@ -100,6 +101,46 @@ app.MapPost("/api/v1/acoustics/room-analyze", (
 
     RoomAnalyzeResponse analysis = roomService.Analyze(request);
     return Results.Ok(analysis);
+});
+
+app.MapPost("/api/v1/acoustics/placement-sbir", (
+    SpeakerPlacementSbirRequest request,
+    ISpeakerPlacementSbirService placementService) =>
+{
+    var errors = new Dictionary<string, string[]>();
+
+    if (request.RoomWidthMeters is < 3.5 or > 7.5)
+        errors["roomWidthMeters"] = ["RoomWidthMeters must be between 3.5 and 7.5 meters."];
+    if (request.RoomLengthMeters is < 4.0 or > 9.0)
+        errors["roomLengthMeters"] = ["RoomLengthMeters must be between 4.0 and 9.0 meters."];
+
+    double maxFront = Math.Min(2.8, request.RoomLengthMeters - 1.2);
+    if (request.FrontWallDistanceMeters < 0.25 || request.FrontWallDistanceMeters > maxFront)
+        errors["frontWallDistanceMeters"] = [$"FrontWallDistanceMeters must be between 0.25 and {maxFront:F2} meters."];
+
+    double maxSide = request.RoomWidthMeters / 2.0 - 0.35;
+    if (request.SideWallDistanceMeters < 0.25 || request.SideWallDistanceMeters > maxSide)
+        errors["sideWallDistanceMeters"] = [$"SideWallDistanceMeters must be between 0.25 and {maxSide:F2} meters so L/R speakers maintain >= 0.70m separation."];
+
+    double minListenerY = request.FrontWallDistanceMeters + 0.5;
+    double maxListenerY = request.RoomLengthMeters - 0.3;
+    if (request.ListenerDistanceFromFrontMeters < minListenerY || request.ListenerDistanceFromFrontMeters > maxListenerY)
+        errors["listenerDistanceFromFrontMeters"] = [$"ListenerDistanceFromFrontMeters must be between {minListenerY:F2} and {maxListenerY:F2} meters."];
+
+    double maxLateral = Math.Max(0.25, request.RoomWidthMeters / 2.0 - 0.25);
+    if (Math.Abs(request.ListenerLateralOffsetMeters) > maxLateral)
+        errors["listenerLateralOffsetMeters"] = [$"ListenerLateralOffsetMeters must be within +/- {maxLateral:F2} meters."];
+
+    if (request.ToeInDegrees is < 0.0 or > 35.0)
+        errors["toeInDegrees"] = ["ToeInDegrees must be between 0 and 35 degrees."];
+
+    if (errors.Count > 0)
+    {
+        return Results.ValidationProblem(errors, title: "Invalid speaker placement SBIR parameters");
+    }
+
+    SpeakerPlacementSbirResponse response = placementService.Analyze(request);
+    return Results.Ok(response);
 });
 
 app.MapPost("/api/v1/dsp/biquad-response", (
