@@ -46,7 +46,7 @@ export const Header: React.FC<HeaderProps> = ({
       style={{ backgroundColor: 'var(--bg-glass)' }}
     >
       <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-8">
-        {/* Monolith Brand Mark + V2.0 Badge */}
+        {/* Monolith Brand Mark + V3.0 PRO Badge */}
         <button
           type="button"
           onClick={() => onNavClick('studio')}

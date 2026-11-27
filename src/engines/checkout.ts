@@ -1,5 +1,83 @@
 import { z } from 'zod';
 import type { CartItem, CartSummary } from './cart';
+import { convertUsdToVnd } from './commerce';
+
+export const MBBANK_VIETQR_CONFIG = {
+  bankBin: '970422',
+  bankName: 'MBBank',
+  accountNumber: '0325456574',
+  accountHolder: 'TRUONG VAN TINH',
+  template: 'compact2',
+  flagshipDepositVnd: 10900000
+} as const;
+
+export type PaymentMethod = 'vietqr' | 'card';
+export type VietQrSettlementMode = 'deposit' | 'full';
+
+export interface MbbankVietQrPayload {
+  bankBin: typeof MBBANK_VIETQR_CONFIG.bankBin;
+  bankName: typeof MBBANK_VIETQR_CONFIG.bankName;
+  accountNumber: typeof MBBANK_VIETQR_CONFIG.accountNumber;
+  accountHolder: typeof MBBANK_VIETQR_CONFIG.accountHolder;
+  settlementMode: VietQrSettlementMode;
+  amountVnd: number;
+  formattedVnd: string;
+  transferMemo: string;
+  qrImageUrl: string;
+}
+
+export function formatVndGrouped(vndAmount: number): string {
+  const safe = Math.max(0, Math.round(Number.isFinite(vndAmount) ? vndAmount : 0));
+  return `${String(safe).replace(/\B(?=(\d{3})+(?!\d))/g, '.')} VND`;
+}
+
+export function computeVietQrAmountVnd(
+  totalUsd: number,
+  mode: VietQrSettlementMode
+): number {
+  const fullVnd = convertUsdToVnd(totalUsd);
+  if (mode === 'deposit') {
+    if (fullVnd <= 0) return MBBANK_VIETQR_CONFIG.flagshipDepositVnd;
+    return Math.min(MBBANK_VIETQR_CONFIG.flagshipDepositVnd, fullVnd);
+  }
+  return fullVnd > 0 ? fullVnd : MBBANK_VIETQR_CONFIG.flagshipDepositVnd;
+}
+
+export function buildMbbankVietQrPayload(params: {
+  amountVnd: number;
+  referenceCode: string;
+  settlementMode?: VietQrSettlementMode;
+}): MbbankVietQrPayload {
+  const settlementMode = params.settlementMode ?? 'deposit';
+  const safeAmount = Math.max(
+    10000,
+    Math.round(Number.isFinite(params.amountVnd) ? params.amountVnd : MBBANK_VIETQR_CONFIG.flagshipDepositVnd)
+  );
+  const cleanRef = params.referenceCode
+    .toUpperCase()
+    .replace(/[^A-Z0-9 -]/g, '')
+    .trim()
+    .slice(0, 32);
+  const transferMemo = cleanRef || 'AETHER 3D VIP PRO';
+
+  const qrImageUrl =
+    `https://img.vietqr.io/image/${MBBANK_VIETQR_CONFIG.bankBin}-${MBBANK_VIETQR_CONFIG.accountNumber}-${MBBANK_VIETQR_CONFIG.template}.png` +
+    `?amount=${safeAmount}` +
+    `&addInfo=${encodeURIComponent(transferMemo)}` +
+    `&accountName=${encodeURIComponent(MBBANK_VIETQR_CONFIG.accountHolder)}`;
+
+  return {
+    bankBin: MBBANK_VIETQR_CONFIG.bankBin,
+    bankName: MBBANK_VIETQR_CONFIG.bankName,
+    accountNumber: MBBANK_VIETQR_CONFIG.accountNumber,
+    accountHolder: MBBANK_VIETQR_CONFIG.accountHolder,
+    settlementMode,
+    amountVnd: safeAmount,
+    formattedVnd: formatVndGrouped(safeAmount),
+    transferMemo,
+    qrImageUrl
+  };
+}
 
 export const shippingSchema = z.object({
   fullName: z.string().trim().min(2, 'Please enter the recipient full name.'),
@@ -40,6 +118,10 @@ export interface OrderCertificate {
   issuedIso: string;
   shipping: ShippingDetails;
   cardLast4: string;
+  paymentMethod: PaymentMethod;
+  vietQrSettlementMode?: VietQrSettlementMode;
+  vietQrAmountVnd?: number;
+  vietQrReference?: string;
   items: CartItem[];
   summary: CartSummary;
   qrMatrix: boolean[][];
@@ -149,12 +231,17 @@ export function generateDeterministicQrMatrix(payload: string, size = 21): boole
 
 export function mintOrderCertificate(params: {
   shipping: ShippingDetails;
-  payment: PaymentDetails;
+  payment?: PaymentDetails;
+  paymentMethod?: PaymentMethod;
+  vietQrSettlementMode?: VietQrSettlementMode;
+  vietQrAmountVnd?: number;
+  vietQrReference?: string;
   items: CartItem[];
   summary: CartSummary;
   issuedIso?: string;
 }): OrderCertificate {
   const issuedIso = params.issuedIso ?? new Date().toISOString();
+  const paymentMethod: PaymentMethod = params.paymentMethod ?? 'card';
   const ledgerKey = params.items
     .map((i) => `${i.lineId}x${i.quantity}@${i.unitPrice}`)
     .join('|');
@@ -162,8 +249,11 @@ export function mintOrderCertificate(params: {
 
   const serialNumber = generateDeterministicSerial(seed);
   const receiptHash = deterministicHexDigest(`RECEIPT::${serialNumber}::${seed}`);
-  const digits = params.payment.cardNumber.replace(/\D/g, '');
-  const cardLast4 = digits.slice(-4) || '8842';
+  const digits = params.payment?.cardNumber.replace(/\D/g, '') ?? '';
+  const cardLast4 =
+    paymentMethod === 'vietqr'
+      ? MBBANK_VIETQR_CONFIG.accountNumber.slice(-4)
+      : digits.slice(-4) || '8842';
   const qrMatrix = generateDeterministicQrMatrix(`${serialNumber}:${receiptHash.slice(0, 16)}`);
 
   return {
@@ -172,6 +262,10 @@ export function mintOrderCertificate(params: {
     issuedIso,
     shipping: params.shipping,
     cardLast4,
+    paymentMethod,
+    vietQrSettlementMode: paymentMethod === 'vietqr' ? (params.vietQrSettlementMode ?? 'deposit') : undefined,
+    vietQrAmountVnd: paymentMethod === 'vietqr' ? params.vietQrAmountVnd : undefined,
+    vietQrReference: paymentMethod === 'vietqr' ? (params.vietQrReference ?? serialNumber) : undefined,
     items: params.items,
     summary: params.summary,
     qrMatrix

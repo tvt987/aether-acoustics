@@ -1,14 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildMbbankVietQrPayload,
+  computeVietQrAmountVnd,
   detectCardBrand,
   formatCardNumberInput,
   formatExpiryInput,
+  formatVndGrouped,
   generateDeterministicQrMatrix,
+  MBBANK_VIETQR_CONFIG,
   mintOrderCertificate,
   paymentSchema,
   shippingSchema
 } from '../checkout';
 import { computeCartSummary, type CartItem } from '../cart';
+import { USD_TO_VND_RATE } from '../commerce';
 
 describe('Express Checkout Validation & Certificate Engine', () => {
   const validShipping = {
@@ -100,5 +105,98 @@ describe('Express Checkout Validation & Certificate Engine', () => {
     // Top-left finder corners must be filled
     expect(qr[0][0]).toBe(true);
     expect(qr[3][3]).toBe(true);
+  });
+
+  it('exposes exact MBBank (970422) account 0325456574 holder TRUONG VAN TINH VietQR config', () => {
+    expect(MBBANK_VIETQR_CONFIG.bankBin).toBe('970422');
+    expect(MBBANK_VIETQR_CONFIG.bankName).toBe('MBBank');
+    expect(MBBANK_VIETQR_CONFIG.accountNumber).toBe('0325456574');
+    expect(MBBANK_VIETQR_CONFIG.accountHolder).toBe('TRUONG VAN TINH');
+    expect(MBBANK_VIETQR_CONFIG.template).toBe('compact2');
+    expect(MBBANK_VIETQR_CONFIG.flagshipDepositVnd).toBe(10900000);
+  });
+
+  it('builds valid MBBank VietQR compact2 image URL with encoded amount, memo, and account holder', () => {
+    const payload = buildMbbankVietQrPayload({
+      amountVnd: 10900000,
+      referenceCode: 'AETH-2026-4412 DEPOSIT',
+      settlementMode: 'deposit'
+    });
+
+    expect(payload.qrImageUrl).toBe(
+      'https://img.vietqr.io/image/970422-0325456574-compact2.png?amount=10900000&addInfo=AETH-2026-4412%20DEPOSIT&accountName=TRUONG%20VAN%20TINH'
+    );
+    expect(payload.formattedVnd).toBe('10.900.000 VND');
+    expect(payload.settlementMode).toBe('deposit');
+  });
+
+  it('sanitizes XSS/unsafe characters from VietQR transfer memo and enforces minimum transfer floor', () => {
+    const payload = buildMbbankVietQrPayload({
+      amountVnd: 100,
+      referenceCode: '<script>alert(1)</script> AETH-01'
+    });
+    expect(payload.transferMemo).not.toContain('<');
+    expect(payload.transferMemo).not.toContain('>');
+    expect(payload.amountVnd).toBe(10000);
+    expect(payload.qrImageUrl.startsWith('https://img.vietqr.io/image/970422-0325456574-compact2.png?')).toBe(true);
+  });
+
+  it('computes VietQR VND amount accurately for both deposit (10.9M VND cap) and full settlement modes', () => {
+    expect(computeVietQrAmountVnd(2490, 'deposit')).toBe(10900000);
+    expect(computeVietQrAmountVnd(2490, 'full')).toBe(2490 * USD_TO_VND_RATE);
+    // Small order below 10.9M VND caps deposit to order total
+    expect(computeVietQrAmountVnd(320, 'deposit')).toBe(320 * USD_TO_VND_RATE);
+    // Empty/zero cart falls back cleanly to 10.9M flagship reservation deposit
+    expect(computeVietQrAmountVnd(0, 'deposit')).toBe(10900000);
+    expect(computeVietQrAmountVnd(0, 'full')).toBe(10900000);
+  });
+
+  it('formats grouped VND amounts cleanly across edge cases', () => {
+    expect(formatVndGrouped(10900000)).toBe('10.900.000 VND');
+    expect(formatVndGrouped(0)).toBe('0 VND');
+    expect(formatVndGrouped(-5000)).toBe('0 VND');
+    expect(formatVndGrouped(Number.NaN)).toBe('0 VND');
+  });
+
+  it('mints Authenticity Certificate via MBBank VietQR rail without requiring credit card fields', () => {
+    const items: CartItem[] = [
+      {
+        lineId: 'aether-one::obsidian::isolator::VIP3',
+        productId: 'aether-one',
+        code: 'AETH-01',
+        name: 'AETHER ONE',
+        finishId: 'obsidian',
+        standId: 'isolator',
+        engraving: 'VIP3',
+        unitPrice: 2490,
+        quantity: 1
+      }
+    ];
+    const summary = computeCartSummary({ items, appliedVoucherCode: null });
+    const cert = mintOrderCertificate({
+      shipping: validShipping,
+      paymentMethod: 'vietqr',
+      vietQrSettlementMode: 'deposit',
+      vietQrAmountVnd: 10900000,
+      vietQrReference: 'AETH-2026-9901 DEPOSIT',
+      items,
+      summary,
+      issuedIso: '2026-11-27T07:00:00.000Z'
+    });
+
+    expect(cert.paymentMethod).toBe('vietqr');
+    expect(cert.cardLast4).toBe('6574');
+    expect(cert.vietQrSettlementMode).toBe('deposit');
+    expect(cert.vietQrAmountVnd).toBe(10900000);
+    expect(cert.vietQrReference).toBe('AETH-2026-9901 DEPOSIT');
+    expect(cert.serialNumber).toMatch(/^AETH-2026-\d{4}$/);
+  });
+
+  it('falls back to default transfer memo when referenceCode is whitespace-only', () => {
+    const payload = buildMbbankVietQrPayload({
+      amountVnd: 10900000,
+      referenceCode: '   !!!   '
+    });
+    expect(payload.transferMemo).toBe('AETHER 3D VIP PRO');
   });
 });

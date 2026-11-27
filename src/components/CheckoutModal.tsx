@@ -1,12 +1,16 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  Building2,
+  Check,
   CheckCircle2,
+  Copy,
   CreditCard,
   Download,
   Lock,
   Printer,
+  QrCode,
   ShieldCheck,
   Sparkles,
   Wifi,
@@ -16,15 +20,21 @@ import type { CopyBundle, Locale } from '../i18n/copy';
 import type { CartItem, CartSummary } from '../engines/cart';
 import { formatPrice, type CurrencyCode } from '../engines/commerce';
 import {
+  buildMbbankVietQrPayload,
+  computeVietQrAmountVnd,
   detectCardBrand,
   formatCardNumberInput,
   formatExpiryInput,
+  generateDeterministicQrMatrix,
+  generateDeterministicSerial,
   mintOrderCertificate,
   paymentSchema,
   shippingSchema,
   type OrderCertificate,
   type PaymentDetails,
-  type ShippingDetails
+  type PaymentMethod,
+  type ShippingDetails,
+  type VietQrSettlementMode
 } from '../engines/checkout';
 import { FINISH_OPTIONS } from '../data/catalog';
 
@@ -71,6 +81,10 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   onDetentClick
 }) => {
   const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('vietqr');
+  const [settlementMode, setSettlementMode] = useState<VietQrSettlementMode>('deposit');
+  const [qrImgFailed, setQrImgFailed] = useState(false);
+  const [copiedField, setCopiedField] = useState<string | null>(null);
   const [shipping, setShipping] = useState<ShippingDetails>(EMPTY_SHIPPING);
   const [payment, setPayment] = useState<PaymentDetails>(EMPTY_PAYMENT);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -78,14 +92,41 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const [cardTilt, setCardTilt] = useState({ rx: 0, ry: 0, sheenX: 50, sheenY: 30 });
   const [certificate, setCertificate] = useState<OrderCertificate | null>(null);
 
+  const vietQrReference = useMemo(() => {
+    const seed = `${shipping.email || 'ATELIER'}|${summary.total}|${items.length}`;
+    return generateDeterministicSerial(seed);
+  }, [shipping.email, summary.total, items.length]);
+
+  const vietQrPayload = useMemo(() => {
+    const amountVnd = computeVietQrAmountVnd(summary.total, settlementMode);
+    return buildMbbankVietQrPayload({
+      amountVnd,
+      referenceCode: `${vietQrReference} ${settlementMode === 'deposit' ? 'DEPOSIT' : 'FULL'}`,
+      settlementMode
+    });
+  }, [summary.total, settlementMode, vietQrReference]);
+
+  const fallbackQrMatrix = useMemo(
+    () => generateDeterministicQrMatrix(`MBBANK:970422:0325456574:${vietQrPayload.amountVnd}:${vietQrPayload.transferMemo}`),
+    [vietQrPayload.amountVnd, vietQrPayload.transferMemo]
+  );
+
   useEffect(() => {
     if (open) {
       setStep(1);
+      setPaymentMethod('vietqr');
+      setSettlementMode('deposit');
+      setQrImgFailed(false);
+      setCopiedField(null);
       setErrors({});
       setCardFlipped(false);
       setCertificate(null);
     }
   }, [open]);
+
+  useEffect(() => {
+    setQrImgFailed(false);
+  }, [vietQrPayload.qrImageUrl]);
 
   useEffect(() => {
     if (!open) return;
@@ -97,6 +138,17 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   }, [open, onClose]);
 
   if (!open) return null;
+
+  const isVi = locale === 'vi';
+
+  const handleCopyText = (fieldKey: string, value: string) => {
+    onDetentClick(1.1);
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      void navigator.clipboard.writeText(value).catch(() => undefined);
+    }
+    setCopiedField(fieldKey);
+    window.setTimeout(() => setCopiedField(null), 1600);
+  };
 
   const fillDemoShipping = () => {
     onDetentClick(1.12);
@@ -140,8 +192,29 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     setStep(2);
   };
 
+  const handleVietQrConfirm = () => {
+    onDetentClick(1.3);
+    setErrors({});
+    const minted = mintOrderCertificate({
+      shipping,
+      paymentMethod: 'vietqr',
+      vietQrSettlementMode: settlementMode,
+      vietQrAmountVnd: vietQrPayload.amountVnd,
+      vietQrReference: vietQrPayload.transferMemo,
+      items: [...items],
+      summary: { ...summary }
+    });
+    setCertificate(minted);
+    setStep(3);
+    onOrderConfirmed();
+  };
+
   const handlePaymentSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (paymentMethod === 'vietqr') {
+      handleVietQrConfirm();
+      return;
+    }
     const parsed = paymentSchema.safeParse(payment);
     if (!parsed.success) {
       const nextErr: Record<string, string> = {};
@@ -158,6 +231,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     const minted = mintOrderCertificate({
       shipping,
       payment: parsed.data,
+      paymentMethod: 'card',
       items: [...items],
       summary: { ...summary }
     });
@@ -387,28 +461,263 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           )}
 
           {/* ================================================================= */}
-          {/* STEP 2: LIVE 3D INTERACTIVE METALLIC CREDIT CARD PAYMENT          */}
+          {/* STEP 2: MBBANK VIETQR INSTANT TRANSFER & 3D TITANIUM CARD RAIL    */}
           {/* ================================================================= */}
           {step === 2 && (
             <form onSubmit={handlePaymentSubmit} className="space-y-6" noValidate>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <span className="font-mono-tech text-xs text-[var(--text-secondary)]">
-                  {copy.cardFlipHint}
-                </span>
+              {/* Payment Rail Switcher */}
+              <div
+                className="grid grid-cols-2 gap-2 rounded-2xl border border-hairline bg-[var(--bg-card)] p-1.5"
+                role="tablist"
+                aria-label="Payment method"
+              >
                 <button
                   type="button"
-                  id="fill-demo-card-btn"
-                  onClick={fillDemoCard}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-brass)] px-3.5 py-1.5 font-mono-tech text-[10px] font-semibold tracking-[0.14em] text-[var(--accent-brass)] uppercase transition-colors hover:bg-[var(--accent-brass)] hover:text-[#0b0b0d]"
+                  role="tab"
+                  id="payment-tab-vietqr"
+                  aria-selected={paymentMethod === 'vietqr'}
+                  onClick={() => {
+                    onDetentClick(1.1);
+                    setPaymentMethod('vietqr');
+                    setErrors({});
+                  }}
+                  className={`flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-mono-tech text-[11px] font-semibold tracking-[0.12em] uppercase transition-all ${
+                    paymentMethod === 'vietqr'
+                      ? 'bg-[var(--surface-inverse)] text-[var(--text-inverse)] shadow-sm'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
                 >
-                  <CreditCard className="h-3 w-3" />
-                  <span>{copy.fillDemoCard}</span>
+                  <QrCode className="h-3.5 w-3.5 text-[var(--accent-vermilion)]" />
+                  <span>{isVi ? 'MBBank VietQR 24/7' : 'MBBank VietQR'}</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  id="payment-tab-card"
+                  aria-selected={paymentMethod === 'card'}
+                  onClick={() => {
+                    onDetentClick(1.05);
+                    setPaymentMethod('card');
+                    setErrors({});
+                  }}
+                  className={`flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-mono-tech text-[11px] font-semibold tracking-[0.12em] uppercase transition-all ${
+                    paymentMethod === 'card'
+                      ? 'bg-[var(--surface-inverse)] text-[var(--text-inverse)] shadow-sm'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <CreditCard className="h-3.5 w-3.5 text-[var(--accent-brass)]" />
+                  <span>{isVi ? 'Thẻ Kim Loại 3D' : '3D Metallic Card'}</span>
                 </button>
               </div>
 
-              {/* 3D Tiltable & Flippable Metallic Titanium Black Card */}
-              <div
-                className="card-3d-scene mx-auto max-w-[400px] py-2"
+              {paymentMethod === 'vietqr' ? (
+                <div id="mbbank-vietqr-panel" className="space-y-5">
+                  {/* Deposit (10.9M VND) vs Full Settlement Toggle */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline bg-[var(--bg-card)] px-4 py-3">
+                    <div className="flex items-center gap-2 font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase">
+                      <Building2 className="h-3.5 w-3.5 text-[var(--accent-brass)]" />
+                      <span>{isVi ? 'Hình Thức Thanh Toán' : 'Settlement Mode'}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        id="vietqr-mode-deposit"
+                        onClick={() => {
+                          onDetentClick(1.08);
+                          setSettlementMode('deposit');
+                        }}
+                        className={`rounded-full border px-3 py-1 font-mono-tech text-[10px] font-semibold tracking-[0.1em] uppercase transition-all ${
+                          settlementMode === 'deposit'
+                            ? 'border-[var(--accent-vermilion)] bg-[var(--accent-vermilion)]/15 text-[var(--accent-vermilion)]'
+                            : 'border-hairline text-[var(--text-secondary)] hover:border-hairline-strong'
+                        }`}
+                      >
+                        {isVi ? 'Đặt Cọc Chế Tác (10.900.000 VND)' : 'Bespoke Deposit (10.9M VND)'}
+                      </button>
+                      <button
+                        type="button"
+                        id="vietqr-mode-full"
+                        onClick={() => {
+                          onDetentClick(1.08);
+                          setSettlementMode('full');
+                        }}
+                        className={`rounded-full border px-3 py-1 font-mono-tech text-[10px] font-semibold tracking-[0.1em] uppercase transition-all ${
+                          settlementMode === 'full'
+                            ? 'border-[var(--accent-brass)] bg-[var(--accent-brass)]/15 text-[var(--accent-brass)]'
+                            : 'border-hairline text-[var(--text-secondary)] hover:border-hairline-strong'
+                        }`}
+                      >
+                        {isVi ? 'Thanh Toán 100%' : 'Full Settlement'}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Live MBBank VietQR Card + Structured Banking Ledger */}
+                  <div className="grid grid-cols-1 items-center gap-5 rounded-2xl border border-[var(--accent-brass)]/45 bg-[var(--bg-card)] p-5 sm:grid-cols-12">
+                    <div className="flex flex-col items-center sm:col-span-5">
+                      <div className="w-full max-w-[230px] overflow-hidden rounded-2xl border border-hairline bg-white p-2.5 shadow-lg">
+                        {!qrImgFailed ? (
+                          <img
+                            id="mbbank-vietqr-img"
+                            src={vietQrPayload.qrImageUrl}
+                            alt={`MBBank VietQR ${vietQrPayload.bankBin} ${vietQrPayload.accountNumber} ${vietQrPayload.accountHolder}`}
+                            loading="eager"
+                            referrerPolicy="no-referrer"
+                            onError={() => setQrImgFailed(true)}
+                            className="h-auto w-full rounded-xl object-contain"
+                          />
+                        ) : (
+                          <div className="flex flex-col items-center p-2">
+                            <svg
+                              viewBox={`0 0 ${fallbackQrMatrix.length} ${fallbackQrMatrix.length}`}
+                              className="h-44 w-44"
+                              role="img"
+                              aria-label="MBBank VietQR Fallback Matrix"
+                            >
+                              <rect
+                                width={fallbackQrMatrix.length}
+                                height={fallbackQrMatrix.length}
+                                fill="#ffffff"
+                              />
+                              {fallbackQrMatrix.map((row, r) =>
+                                row.map((filled, c) =>
+                                  filled ? (
+                                    <rect key={`${r}-${c}`} x={c} y={r} width="1" height="1" fill="#0b0b0d" />
+                                  ) : null
+                                )
+                              )}
+                            </svg>
+                            <span className="font-mono-tech mt-2 text-[9px] font-semibold text-[#0b0b0d]">
+                              MBBank · 0325456574
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                      <span className="font-mono-tech mt-2 text-[9px] tracking-[0.16em] text-[var(--text-muted)] uppercase">
+                        NAPAS 24/7 · VIETQR COMPACT2
+                      </span>
+                    </div>
+
+                    <div className="space-y-3 sm:col-span-7">
+                      <div className="flex items-center justify-between border-b border-hairline pb-2.5">
+                        <div>
+                          <div className="font-mono-tech text-[9px] tracking-[0.18em] text-[var(--accent-brass)] uppercase">
+                            {isVi ? 'NGÂN HÀNG THỤ HƯỞNG CHÍNH THỨC' : 'OFFICIAL ATELIER SETTLEMENT BANK'}
+                          </div>
+                          <div className="font-display mt-0.5 text-lg font-bold">
+                            {vietQrPayload.bankName}{' '}
+                            <span className="font-mono-tech text-xs font-normal text-[var(--text-muted)]">
+                              (BIN {vietQrPayload.bankBin})
+                            </span>
+                          </div>
+                        </div>
+                        <span className="font-mono-tech rounded-full border border-[var(--accent-emerald)]/40 bg-[var(--accent-emerald)]/12 px-2.5 py-0.5 text-[9px] font-semibold text-[var(--accent-emerald)]">
+                          LIVE QR
+                        </span>
+                      </div>
+
+                      <div className="space-y-2.5">
+                        <div className="flex items-center justify-between rounded-xl border border-hairline bg-[var(--bg-primary)] px-3.5 py-2.5">
+                          <div>
+                            <div className="font-mono-tech text-[9px] text-[var(--text-muted)] uppercase">
+                              {isVi ? 'SỐ TÀI KHOẢN' : 'ACCOUNT NUMBER'}
+                            </div>
+                            <div
+                              id="vietqr-account-number"
+                              className="font-mono-tech text-sm font-bold tracking-[0.14em]"
+                            >
+                              {vietQrPayload.accountNumber}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyText('acc', vietQrPayload.accountNumber)}
+                            className="inline-flex items-center gap-1 rounded-full border border-hairline px-2.5 py-1 font-mono-tech text-[9px] uppercase hover:border-hairline-strong"
+                          >
+                            {copiedField === 'acc' ? (
+                              <Check className="h-3 w-3 text-[var(--accent-emerald)]" />
+                            ) : (
+                              <Copy className="h-3 w-3" />
+                            )}
+                            <span>{copiedField === 'acc' ? 'COPIED' : 'COPY'}</span>
+                          </button>
+                        </div>
+
+                        <div className="flex items-center justify-between rounded-xl border border-hairline bg-[var(--bg-primary)] px-3.5 py-2.5">
+                          <div>
+                            <div className="font-mono-tech text-[9px] text-[var(--text-muted)] uppercase">
+                              {isVi ? 'CHỦ TÀI KHOẢN' : 'ACCOUNT HOLDER'}
+                            </div>
+                            <div
+                              id="vietqr-account-holder"
+                              className="font-mono-tech text-sm font-bold tracking-[0.08em]"
+                            >
+                              {vietQrPayload.accountHolder}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between rounded-xl border border-hairline bg-[var(--bg-primary)] px-3.5 py-2.5">
+                          <div>
+                            <div className="font-mono-tech text-[9px] text-[var(--text-muted)] uppercase">
+                              {isVi ? 'SỐ TIỀN CHUYỂN KHOẢN' : 'TRANSFER AMOUNT'}
+                            </div>
+                            <div
+                              id="vietqr-amount-vnd"
+                              className="font-mono-tech text-base font-bold text-[var(--accent-vermilion)]"
+                            >
+                              {vietQrPayload.formattedVnd}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between rounded-xl border border-hairline bg-[var(--bg-primary)] px-3.5 py-2.5">
+                          <div className="min-w-0 pr-2">
+                            <div className="font-mono-tech text-[9px] text-[var(--text-muted)] uppercase">
+                              {isVi ? 'NỘI DUNG CHUYỂN KHOẢN' : 'TRANSFER MEMO'}
+                            </div>
+                            <div className="font-mono-tech truncate text-xs font-semibold text-[var(--accent-brass)]">
+                              {vietQrPayload.transferMemo}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyText('memo', vietQrPayload.transferMemo)}
+                            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-hairline px-2.5 py-1 font-mono-tech text-[9px] uppercase hover:border-hairline-strong"
+                          >
+                            {copiedField === 'memo' ? (
+                              <Check className="h-3 w-3 text-[var(--accent-emerald)]" />
+                            ) : (
+                              <Copy className="h-3 w-3" />
+                            )}
+                            <span>{copiedField === 'memo' ? 'COPIED' : 'COPY'}</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <span className="font-mono-tech text-xs text-[var(--text-secondary)]">
+                      {copy.cardFlipHint}
+                    </span>
+                    <button
+                      type="button"
+                      id="fill-demo-card-btn"
+                      onClick={fillDemoCard}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-brass)] px-3.5 py-1.5 font-mono-tech text-[10px] font-semibold tracking-[0.14em] text-[var(--accent-brass)] uppercase transition-colors hover:bg-[var(--accent-brass)] hover:text-[#0b0b0d]"
+                    >
+                      <CreditCard className="h-3 w-3" />
+                      <span>{copy.fillDemoCard}</span>
+                    </button>
+                  </div>
+
+                  {/* 3D Tiltable & Flippable Metallic Titanium Black Card */}
+                  <div
+                    className="card-3d-scene mx-auto max-w-[400px] py-2"
                 onPointerMove={handleCardPointerMove}
                 onPointerLeave={resetCardTilt}
               >
@@ -594,6 +903,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   )}
                 </div>
               </div>
+                </>
+              )}
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
                 <button
@@ -615,7 +926,9 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 >
                   <ShieldCheck className="h-4 w-4" />
                   <span>
-                    {copy.completeOrder} — {formatPrice(summary.total, currency)}
+                    {paymentMethod === 'vietqr'
+                      ? `${isVi ? 'Xác Nhận VietQR & Xuất Chứng Thư' : 'Confirm VietQR & Mint Certificate'} — ${vietQrPayload.formattedVnd}`
+                      : `${copy.completeOrder} — ${formatPrice(summary.total, currency)}`}
                   </span>
                 </button>
               </div>
@@ -692,8 +1005,10 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       {certificate.shipping.fullName}
                     </div>
                     <div className="font-mono-tech text-[10px] text-[var(--text-muted)]">
-                      {certificate.shipping.city}, {certificate.shipping.country} · ••••{' '}
-                      {certificate.cardLast4}
+                      {certificate.shipping.city}, {certificate.shipping.country} ·{' '}
+                      {certificate.paymentMethod === 'vietqr'
+                        ? `MBBank VietQR · •••• ${certificate.cardLast4}`
+                        : `•••• ${certificate.cardLast4}`}
                     </div>
                   </div>
 

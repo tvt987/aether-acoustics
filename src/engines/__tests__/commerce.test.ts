@@ -86,7 +86,7 @@ describe('Luxury Commerce, Currency Conversion, Comparison & Spec Sheet Engine',
     }
   });
 
-  it('builds a valid v2.0 Collector Spec Sheet JSON payload with dual-currency valuation and calibration', () => {
+  it('builds a valid v3.0 Collector Spec Sheet JSON payload with dual-currency valuation and calibration', () => {
     const metrics = computeRoomCalibrationMetrics(SWEET_SPOT_POSITION, 'cedar');
     const sheet = buildCollectorSpecSheet({
       finishId: 'champagne',
@@ -105,8 +105,8 @@ describe('Luxury Commerce, Currency Conversion, Comparison & Spec Sheet Engine',
       exportedAtIso: '2026-11-26T12:00:00.000Z'
     });
 
-    expect(sheet.schemaVersion).toBe('2.0.0');
-    expect(sheet.series).toContain('SERIES 02');
+    expect(sheet.schemaVersion).toBe('3.0.0');
+    expect(sheet.series).toContain('SERIES 03');
     expect(sheet.bespokeBuild.laserSpecPlateEngraving).toBe('TVT STUDIO 02');
     expect(sheet.bespokeBuild.studioLightingMood).toBe('amber');
     expect(sheet.valuation.usd.totalPrice).toBe(3110);

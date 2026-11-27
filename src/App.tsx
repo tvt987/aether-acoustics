@@ -26,6 +26,11 @@ import {
   type RoomMaterialId
 } from './engines/acoustics';
 import {
+  DEFAULT_ROOM_DIMENSIONS,
+  type RoomDimensionsM,
+  type SurfaceMaterialId
+} from './engines/spatialAcoustics';
+import {
   buildCollectorSpecSheet,
   downloadJsonFile,
   toggleCompareSku,
@@ -62,12 +67,20 @@ export function App() {
   const [engraving, setEngraving] = useState<string>('');
   const [lightingMood, setLightingMood] = useState<StudioLightingMoodId>('obsidian');
 
-  // Acoustic & Room Calibration Lab state
+  // Acoustic, HRTF Radar & Room Calibration Lab state (v3.0 Audiophile Pro)
   const [dspProfile, setDspProfile] = useState<DspProfileId>('flat');
   const [stemId, setStemId] = useState<AudioStemId>('chamber-rhodes');
   const [eqBands, setEqBands] = useState<EqBandConfig[]>(() => createEqBandsForProfile('flat'));
   const [roomMaterial, setRoomMaterial] = useState<RoomMaterialId>('cedar');
   const [listenerPos, setListenerPos] = useState<ListenerPosition>({ ...SWEET_SPOT_POSITION });
+  const [speakerToeInDeg, setSpeakerToeInDeg] = useState<number>(14);
+  const [speakerSeparationM, setSpeakerSeparationM] = useState<number>(2.6);
+  const [hrtfEnabled, setHrtfEnabled] = useState<boolean>(true);
+  const [roomDimensions, setRoomDimensions] = useState<RoomDimensionsM>({
+    ...DEFAULT_ROOM_DIMENSIONS
+  });
+  const [surfaceMaterialId, setSurfaceMaterialId] = useState<SurfaceMaterialId>('walnut-slats');
+  const [ampWatts, setAmpWatts] = useState<number>(50);
 
   // Commerce, Compare Drawer & Bag state
   const [cartState, dispatchCart] = useReducer(cartReducer, undefined, () =>
@@ -242,7 +255,7 @@ export function App() {
       });
       const filename = cert
         ? `aether-certificate-${cert.serialNumber.toLowerCase()}.json`
-        : `aether-one-${finishId}-spec-sheet-v2.json`;
+        : `aether-one-${finishId}-spec-sheet-v3.json`;
       downloadJsonFile(filename, sheet);
     },
     [
@@ -316,6 +329,10 @@ export function App() {
             handleAddToBag(item);
             setBagOpen(true);
           }}
+          onReserveVietQr={(item) => {
+            handleAddToBag(item);
+            setCheckoutOpen(true);
+          }}
           onExportSpecSheet={() => handleExportSpecSheet(null)}
           onDetentClick={handleDetentClick}
         />
@@ -336,6 +353,7 @@ export function App() {
         <SpatialAuditionLab
           copy={copy.audition}
           locale={locale}
+          currency={currency}
           theme={theme}
           dspProfile={dspProfile}
           onDspProfileChange={setDspProfile}
@@ -347,6 +365,18 @@ export function App() {
           onRoomMaterialChange={setRoomMaterial}
           listenerPos={listenerPos}
           onListenerPosChange={setListenerPos}
+          speakerToeInDeg={speakerToeInDeg}
+          onSpeakerToeInChange={setSpeakerToeInDeg}
+          speakerSeparationM={speakerSeparationM}
+          onSpeakerSeparationChange={setSpeakerSeparationM}
+          hrtfEnabled={hrtfEnabled}
+          onHrtfToggle={() => setHrtfEnabled((v) => !v)}
+          roomDimensions={roomDimensions}
+          onRoomDimensionsChange={setRoomDimensions}
+          surfaceMaterialId={surfaceMaterialId}
+          onSurfaceMaterialChange={setSurfaceMaterialId}
+          ampWatts={ampWatts}
+          onAmpWattsChange={setAmpWatts}
           onDetentClick={handleDetentClick}
         />
 

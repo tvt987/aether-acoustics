@@ -8,6 +8,7 @@ import {
   Layers,
   Move3d,
   Plus,
+  QrCode,
   ShieldCheck,
   Sliders,
   Sparkles,
@@ -54,6 +55,7 @@ interface HeroConfiguratorProps {
   lightingMood: StudioLightingMoodId;
   onLightingMoodChange: (mood: StudioLightingMoodId) => void;
   onAddBespoke: (item: Omit<CartItem, 'quantity'>) => void;
+  onReserveVietQr: (item: Omit<CartItem, 'quantity'>) => void;
   onExportSpecSheet: () => void;
   onDetentClick: (pitch?: number) => void;
 }
@@ -93,6 +95,7 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
   lightingMood,
   onLightingMoodChange,
   onAddBespoke,
+  onReserveVietQr,
   onExportSpecSheet,
   onDetentClick
 }) => {
@@ -163,6 +166,23 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
     window.setTimeout(() => setJustAdded(false), 1800);
   };
 
+  const handleReserveVietQr = () => {
+    onDetentClick(1.28);
+    const cleanEngraving = sanitizeEngraving(engraving).trim();
+    const lineId = buildBespokeLineId({ finishId, standId, engraving: cleanEngraving });
+
+    onReserveVietQr({
+      lineId,
+      productId: 'aether-one',
+      code: 'AETH-01',
+      name: 'AETHER ONE',
+      finishId,
+      standId,
+      engraving: cleanEngraving || undefined,
+      unitPrice: priceBreakdown.totalPrice
+    });
+  };
+
   const handleExportClick = () => {
     onDetentClick(1.14);
     onExportSpecSheet();
@@ -218,9 +238,9 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
             <div className="mt-3 flex flex-wrap items-center gap-3.5 font-mono-tech text-[10px] tracking-[0.18em] text-[var(--text-muted)] uppercase">
               <span>24 HZ — 38 KHZ</span>
               <span className="h-3 w-px bg-[var(--border-strong)]" />
-              <span>640W TRI-AMPED GaN</span>
+              <span>0.0018% THD+N GaN</span>
               <span className="h-3 w-px bg-[var(--border-strong)]" />
-              <span>CNC BILLET V2.0</span>
+              <span>HRTF 3D DSP V3.0</span>
             </div>
           </div>
         </div>
@@ -412,7 +432,7 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
                   <Compass className="h-4 w-4 text-[var(--accent-brass)]" />
                   <div className="text-right">
                     <div className="font-mono-tech text-[9px] tracking-[0.18em] opacity-65 uppercase">
-                      AETH-01 V2.0 / {selectedFinish.id.toUpperCase()}
+                      AETH-01 V3.0 / {selectedFinish.id.toUpperCase()}
                     </div>
                     <div className="text-xs font-medium">
                       {locale === 'en' ? selectedFinish.nameEn : selectedFinish.nameVi}
@@ -429,7 +449,7 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
               <div className="flex items-center justify-between border-b border-hairline pb-3.5">
                 <div>
                   <span className="font-mono-tech text-[10px] tracking-[0.2em] text-[var(--accent-vermilion)] uppercase">
-                    AETHER ONE · SERIES 02
+                    AETHER ONE · SERIES 03 PRO
                   </span>
                   <h2 className="font-display mt-0.5 text-xl font-semibold tracking-[-0.01em]">
                     {copy.configuratorTitle}
@@ -592,7 +612,7 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
                         color: finishId !== 'obsidian' ? '#121316' : '#f4f2ed'
                       }}
                     >
-                      AETH-01 / V2.0
+                      AETH-01 / V3.0
                     </span>
                   </div>
                   <div
@@ -654,24 +674,36 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
                   )}
                 </button>
 
-                <button
-                  type="button"
-                  id="export-spec-sheet-btn"
-                  onClick={handleExportClick}
-                  className="flex w-full items-center justify-center gap-2 rounded-full border border-hairline-strong px-5 py-2.5 font-mono-tech text-[11px] font-medium tracking-[0.15em] text-[var(--text-primary)] uppercase transition-colors hover:border-[var(--accent-brass)] hover:text-[var(--accent-brass)]"
-                >
-                  {justExported ? (
-                    <>
-                      <Check className="h-3.5 w-3.5 text-[var(--accent-emerald)]" />
-                      <span>{copy.exportedSpecConfirm}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Download className="h-3.5 w-3.5 text-[var(--accent-brass)]" />
-                      <span>{copy.exportSpecBtn}</span>
-                    </>
-                  )}
-                </button>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    id="reserve-vietqr-btn"
+                    onClick={handleReserveVietQr}
+                    className="flex w-full items-center justify-center gap-1.5 rounded-full border border-[var(--accent-vermilion)]/60 bg-[var(--accent-vermilion)]/10 px-4 py-2.5 font-mono-tech text-[10px] font-semibold tracking-[0.12em] text-[var(--accent-vermilion)] uppercase transition-colors hover:bg-[var(--accent-vermilion)] hover:text-white"
+                  >
+                    <QrCode className="h-3.5 w-3.5 shrink-0" />
+                    <span>{locale === 'vi' ? 'Đặt Cọc VietQR' : 'VietQR Reserve'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    id="export-spec-sheet-btn"
+                    onClick={handleExportClick}
+                    className="flex w-full items-center justify-center gap-1.5 rounded-full border border-hairline-strong px-4 py-2.5 font-mono-tech text-[10px] font-medium tracking-[0.12em] text-[var(--text-primary)] uppercase transition-colors hover:border-[var(--accent-brass)] hover:text-[var(--accent-brass)]"
+                  >
+                    {justExported ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-[var(--accent-emerald)]" />
+                        <span>{copy.exportedSpecConfirm}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Download className="h-3.5 w-3.5 text-[var(--accent-brass)]" />
+                        <span>{copy.exportSpecBtn}</span>
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
 
               <div className="mt-3.5 flex items-center justify-center gap-2 text-center text-[11px] text-[var(--text-muted)]">

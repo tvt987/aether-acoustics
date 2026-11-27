@@ -347,7 +347,7 @@ function paintSpecPlateCanvas(
   ctx.fillText('AETHER ONE  /  AETH-01', 68, 58);
 
   ctx.textAlign = 'right';
-  ctx.fillText('SERIES 02  ·  V2.0', w - 68, 58);
+  ctx.fillText('SERIES 03  ·  V3.0', w - 68, 58);
 
   // Custom Laser Engraved Title (centered, dynamic)
   const display = (engravingText || '').trim().toUpperCase() || 'STUDIO EDITION';

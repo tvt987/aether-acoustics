@@ -247,14 +247,14 @@ export const COPY: Record<Locale, CopyBundle> = {
       collection: 'Collection',
       bag: 'Bag',
       compare: 'Compare',
-      versionBadge: 'V2.0',
+      versionBadge: 'V3.0 PRO',
       themeDark: 'Atelier Obsidian',
       themeLight: 'Gallery Alabaster',
       soundOn: 'Tactile Detent On',
       soundOff: 'Tactile Detent Off'
     },
     hero: {
-      eyebrow: 'SERIES 02 / REFERENCE SPATIAL HARDWARE',
+      eyebrow: 'SERIES 03 / AUDIOPHILE SPATIAL DSP & HARDWARE',
       titleLine1: 'Sculpted',
       titleItalic: 'Silence.',
       subtitle:
@@ -290,18 +290,18 @@ export const COPY: Record<Locale, CopyBundle> = {
       totalLabel: 'Bespoke Total',
       addToBag: 'Add Bespoke Edition to Bag',
       addedConfirm: 'Added to Shopping Bag',
-      exportSpecBtn: 'Export Spec Sheet (.JSON)',
-      exportedSpecConfirm: 'Spec Sheet Downloaded',
+      exportSpecBtn: 'Spec Sheet (.JSON)',
+      exportedSpecConfirm: 'Spec Downloaded',
       shippingNotePrefix: 'Complimentary white-glove insured air courier on orders over',
       shippingNoteSuffix: '.'
     },
     marquee: [
-      'SERIES 02 / PURE BERYLLIUM ACOUSTIC LENS',
-      '0.005MM CNC AEROSPACE TOLERANCE',
-      '640W TRI-AMPED GaN ARCHITECTURE',
-      '5-BAND REAL-TIME PARAMETRIC DSP ENGINE',
-      '360-DEGREE PHASE-COHERENT WAVEGUIDE',
-      'EYRING-SABINE ROOM CALIBRATION STUDIO'
+      'SERIES 03 / BINAURAL HRTF 3D SPATIAL SOUNDSTAGE',
+      '0.0018% THD+N CLASS-D GaN REFERENCE STAGE',
+      'MULTI-BAND SABINE & EYRING RT60 ROOM SIMULATOR',
+      '20HZ – 20KHZ LIVE DSP ROOM-CORRECTION CURVE',
+      '5-BAND REAL-TIME PARAMETRIC BIQUAD DSP ENGINE',
+      'MBBANK VIETQR BESPOKE COMMISSION & SERIALIZED CERT'
     ],
     anatomy: {
       eyebrow: 'INTERNAL ACOUSTIC ENGINEERING',
@@ -452,7 +452,7 @@ export const COPY: Record<Locale, CopyBundle> = {
     checkout: {
       title: 'Express Atelier Checkout',
       step1: '01 / Concierge Shipping',
-      step2: '02 / Metallic Card Payment',
+      step2: '02 / MBBank VietQR & Card',
       step3: '03 / Authenticity Certificate',
       fillDemo: 'Fill Demo Concierge Details',
       fillDemoCard: 'Fill Demo Black Card',
@@ -494,7 +494,7 @@ export const COPY: Record<Locale, CopyBundle> = {
       atelierTitle: 'ATELIER LOCATIONS',
       atelierLines: ['ZURICH / BAHNHOFSTRASSE 42', 'TOKYO / AOYAMA PAVILION', 'HO CHI MINH CITY / LAB 03'],
       craftTitle: 'ENGINEERING STANDARDS',
-      craftLines: ['ISO-3745 ANECHOIC VERIFIED', 'FIVE-YEAR BILLET WARRANTY', 'SERIES 02 V2.0 PLATFORM'],
+      craftLines: ['ISO-3745 ANECHOIC VERIFIED', '0.0018% THD+N GaN BENCHMARK', 'SERIES 03 V3.0 AUDIOPHILE PRO'],
       credits: 'Crafted by Truong Van Tinh (tvt987) — Principal Full-Stack & Creative Systems Showcase',
       rights: '© 2026 AETHER ACOUSTICS ATELIER. ALL RIGHTS RESERVED.'
     },
@@ -514,14 +514,14 @@ export const COPY: Record<Locale, CopyBundle> = {
       collection: 'Bộ Sưu Tập',
       bag: 'Túi Hàng',
       compare: 'So Sánh',
-      versionBadge: 'V2.0',
+      versionBadge: 'V3.0 PRO',
       themeDark: 'Atelier Hắc Diện',
       themeLight: 'Phòng Trưng Bày Thạch Cao',
       soundOn: 'Bật Tiếng Khấc Cơ Khí',
       soundOff: 'Tắt Tiếng Khấc Cơ Khí'
     },
     hero: {
-      eyebrow: 'DÒNG 02 / THIẾT BỊ ÂM THANH KHÔNG GIAN THAM CHIẾU',
+      eyebrow: 'DÒNG 03 / ÂM THANH KHÔNG GIAN AUDIOPHILE VIP PRO',
       titleLine1: 'Điêu Khắc',
       titleItalic: 'Tĩnh Lặng.',
       subtitle:
@@ -557,18 +557,18 @@ export const COPY: Record<Locale, CopyBundle> = {
       totalLabel: 'Giá Chế Tác Riêng',
       addToBag: 'Thêm Bản Chế Tác Vào Túi',
       addedConfirm: 'Đã Thêm Vào Túi Hàng',
-      exportSpecBtn: 'Xuất Hồ Sơ Kỹ Thuật (.JSON)',
-      exportedSpecConfirm: 'Đã Tải Hồ Sơ JSON',
+      exportSpecBtn: 'Hồ Sơ (.JSON)',
+      exportedSpecConfirm: 'Đã Tải JSON',
       shippingNotePrefix: 'Miễn phí chuyển phát hàng không bảo hiểm cao cấp cho đơn từ',
       shippingNoteSuffix: '.'
     },
     marquee: [
-      'DÒNG 02 / THẤU KÍNH TÁN ÂM BERYLLIUM TINH KHIẾT',
-      'SAI SỐ PHAY CNC HÀNG KHÔNG 0.005MM',
-      'KHUẾCH ĐẠI BA ĐƯỜNG TIẾNG 640W GaN',
+      'DÒNG 03 / TRƯỜNG ÂM BINAURAL HRTF 3D THỰC TẾ',
+      '0.0018% THD+N KHUẾCH ĐẠI CLASS-D GaN THAM CHIẾU',
+      'MÔ PHỎNG RT60 ĐA DẢI SABINE & EYRING',
+      'ĐỒ THỊ ĐÁP TUYẾN 20HZ – 20KHZ & HIỆU CHỈNH DSP',
       'BỘ CÂN CHỈNH PARAMETRIC EQ 5 BĂNG TẦN THỰC',
-      'ỐNG DẪN SÓNG ĐỒNG PHA 360 ĐỘ',
-      'PHÒNG MÔ PHỎNG ÂM HỌC EYRING-SABINE'
+      'ĐẶT CHẾ TÁC QUA MBBANK VIETQR & CHỨNG THƯ SỐ SERI'
     ],
     anatomy: {
       eyebrow: 'KỸ THUẬT ÂM HỌC NỘI BỘ',
@@ -719,7 +719,7 @@ export const COPY: Record<Locale, CopyBundle> = {
     checkout: {
       title: 'Thanh Toán Atelier 3 Bước',
       step1: '01 / Giao Nhận Cao Cấp',
-      step2: '02 / Thẻ Kim Loại 3D',
+      step2: '02 / MBBank VietQR & Thẻ 3D',
       step3: '03 / Chứng Thư Xác Thực',
       fillDemo: 'Điền Nhanh Dữ Liệu Mẫu',
       fillDemoCard: 'Điền Nhanh Thẻ Black Card',
@@ -761,7 +761,7 @@ export const COPY: Record<Locale, CopyBundle> = {
       atelierTitle: 'HỆ THỐNG ATELIER',
       atelierLines: ['ZURICH / BAHNHOFSTRASSE 42', 'TOKYO / AOYAMA PAVILION', 'TP. HỒ CHÍ MINH / LAB 03'],
       craftTitle: 'TIÊU CHUẨN CHẾ TÁC',
-      craftLines: ['KIỂM ĐỊNH TIÊU ÂM ISO-3745', 'BẢO HÀNH PHÔI KIM LOẠI 5 NĂM', 'NỀN TẢNG DÒNG 02 V2.0'],
+      craftLines: ['KIỂM ĐỊNH TIÊU ÂM ISO-3745', 'CHUẨN MÉO HÀI 0.0018% THD+N GaN', 'NỀN TẢNG DÒNG 03 V3.0 PRO'],
       credits: 'Thiết kế & lập trình bởi Trương Văn Tình (tvt987) — Showcase Full-Stack & Creative Systems',
       rights: '© 2026 AETHER ACOUSTICS ATELIER. BẢO LƯU MỌI QUYỀN.'
     },

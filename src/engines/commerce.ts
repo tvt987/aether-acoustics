@@ -257,9 +257,9 @@ export function buildCollectorSpecSheet(input: CollectorSpecSheetInput): Collect
   const totalVnd = convertUsdToVnd(breakdown.totalPrice);
 
   const sheet: CollectorSpecSheet = {
-    schemaVersion: '2.0.0',
+    schemaVersion: '3.0.0',
     brand: 'AETHER ACOUSTICS',
-    series: 'SERIES 02 / REFERENCE SPATIAL HARDWARE',
+    series: 'SERIES 03 / AUDIOPHILE SUPER VIP PRO',
     exportedAtIso: input.exportedAtIso ?? new Date().toISOString(),
     bespokeBuild: {
       skuLineId: buildBespokeLineId({

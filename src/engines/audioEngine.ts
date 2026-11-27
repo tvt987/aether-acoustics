@@ -40,6 +40,7 @@ export class AetherAudioEngine {
   private dryGain: GainNode | null = null;
   private wetGain: GainNode | null = null;
   private convolver: ConvolverNode | null = null;
+  private hrtfPanner: PannerNode | null = null;
   private panner: StereoPannerNode | null = null;
   private compressor: DynamicsCompressorNode | null = null;
 
@@ -48,6 +49,9 @@ export class AetherAudioEngine {
   private stem: AudioStemId = 'chamber-rhodes';
   private roomMaterial: RoomMaterialId = 'cedar';
   private listenerPos: ListenerPosition = { ...SWEET_SPOT_POSITION };
+  private hrtfEnabled = true;
+  private hrtfSourcePos: { x: number; y: number; z: number } = { x: 0, y: 0, z: -2.2 };
+  private stereoPanTarget = 0;
   private eqBands: EqBandConfig[] = createEqBandsForProfile('flat');
   private volume = 0.72;
 
@@ -138,6 +142,24 @@ export class AetherAudioEngine {
 
     this.panner = ctx.createStereoPanner();
 
+    // Real Web Audio 3D Binaural HRTF PannerNode (gracefully guarded for headless/legacy browsers)
+    try {
+      if (typeof ctx.createPanner === 'function') {
+        const hrtf = ctx.createPanner();
+        hrtf.panningModel = 'HRTF';
+        hrtf.distanceModel = 'inverse';
+        hrtf.refDistance = 1.0;
+        hrtf.maxDistance = 16.0;
+        hrtf.rolloffFactor = 0.75;
+        hrtf.coneInnerAngle = 120;
+        hrtf.coneOuterAngle = 240;
+        hrtf.coneOuterGain = 0.5;
+        this.hrtfPanner = hrtf;
+      }
+    } catch {
+      this.hrtfPanner = null;
+    }
+
     this.compressor = ctx.createDynamicsCompressor();
     this.compressor.threshold.value = -14;
     this.compressor.knee.value = 18;
@@ -152,7 +174,7 @@ export class AetherAudioEngine {
     this.analyser.fftSize = 256;
     this.analyser.smoothingTimeConstant = 0.8;
 
-    // Routing: source -> 5-band Biquad EQ -> shaper -> (dry + convolver wet) -> panner -> compressor -> masterGain -> analyser -> destination
+    // Routing: source -> 5-band Biquad EQ -> shaper -> (dry + convolver wet) -> [HRTF PannerNode] -> stereo panner -> compressor -> masterGain -> analyser -> destination
     if (prevFilter) {
       prevFilter.connect(this.shaper);
     }
@@ -160,8 +182,14 @@ export class AetherAudioEngine {
     this.shaper.connect(this.convolver);
     this.convolver.connect(this.wetGain);
 
-    this.dryGain.connect(this.panner);
-    this.wetGain.connect(this.panner);
+    if (this.hrtfPanner) {
+      this.dryGain.connect(this.hrtfPanner);
+      this.wetGain.connect(this.hrtfPanner);
+      this.hrtfPanner.connect(this.panner);
+    } else {
+      this.dryGain.connect(this.panner);
+      this.wetGain.connect(this.panner);
+    }
 
     this.panner.connect(this.compressor);
     this.compressor.connect(this.masterGain);
@@ -258,12 +286,62 @@ export class AetherAudioEngine {
     const materialChanged = this.roomMaterial !== materialId;
     this.roomMaterial = materialId;
     this.listenerPos = { ...listenerPos };
+    const metrics = computeRoomCalibrationMetrics(this.listenerPos, this.roomMaterial);
+    this.stereoPanTarget = metrics.stereoPan;
 
     if (!this.ctx) return;
     if (materialChanged && this.convolver) {
       this.convolver.buffer = this.getOrBuildRoomImpulse(this.ctx, materialId);
     }
     this.applyAllAudioParams(false);
+  }
+
+  /**
+   * Drives Web Audio PannerNode (panningModel = 'HRTF') directly from the v3.0 Spatial Radar.
+   * Gracefully falls back to StereoPannerNode in headless or legacy browsers without HRTF support.
+   */
+  public setSpatialRadarState(params: {
+    hrtfSourcePos: { x: number; y: number; z: number };
+    stereoPan: number;
+    legacyRoomMaterial: RoomMaterialId;
+    hrtfEnabled?: boolean;
+  }): void {
+    const materialChanged = this.roomMaterial !== params.legacyRoomMaterial;
+    this.roomMaterial = params.legacyRoomMaterial;
+    this.hrtfSourcePos = { ...params.hrtfSourcePos };
+    this.stereoPanTarget = Math.max(-0.95, Math.min(0.95, params.stereoPan));
+    if (typeof params.hrtfEnabled === 'boolean') {
+      this.hrtfEnabled = params.hrtfEnabled;
+    }
+
+    if (!this.ctx) return;
+    if (materialChanged && this.convolver) {
+      this.convolver.buffer = this.getOrBuildRoomImpulse(this.ctx, this.roomMaterial);
+    }
+    this.applyAllAudioParams(false);
+  }
+
+  public isHrtfAvailable(): boolean {
+    return this.hrtfEnabled && (this.hrtfPanner !== null || typeof window !== 'undefined');
+  }
+
+  private applyHrtfPosition(pos: { x: number; y: number; z: number }, now: number, tc: number): void {
+    if (!this.hrtfPanner) return;
+    const x = this.hrtfEnabled ? pos.x : 0;
+    const y = this.hrtfEnabled ? pos.y : 0;
+    const z = this.hrtfEnabled ? pos.z : -1.0;
+
+    try {
+      if (this.hrtfPanner.positionX && this.hrtfPanner.positionY && this.hrtfPanner.positionZ) {
+        this.hrtfPanner.positionX.setTargetAtTime(x, now, tc);
+        this.hrtfPanner.positionY.setTargetAtTime(y, now, tc);
+        this.hrtfPanner.positionZ.setTargetAtTime(z, now, tc);
+      } else if (typeof this.hrtfPanner.setPosition === 'function') {
+        this.hrtfPanner.setPosition(x, y, z);
+      }
+    } catch {
+      // Safe no-op on restricted audio contexts
+    }
   }
 
   private applyAllAudioParams(immediate: boolean): void {
@@ -294,9 +372,10 @@ export class AetherAudioEngine {
     this.dryGain.gain.setTargetAtTime(targetDry, now, tc);
     this.wetGain.gain.setTargetAtTime(targetWet, now, tc);
 
-    // Steer StereoPannerNode directly from Room Calibration listener coordinates
-    const metrics = computeRoomCalibrationMetrics(this.listenerPos, this.roomMaterial);
-    this.panner.pan.setTargetAtTime(metrics.stereoPan, now, 0.06);
+    // Steer 3D HRTF PannerNode + subtle StereoPanner trim
+    this.applyHrtfPosition(this.hrtfSourcePos, now, 0.06);
+    const stereoTrim = this.hrtfPanner && this.hrtfEnabled ? this.stereoPanTarget * 0.28 : this.stereoPanTarget;
+    this.panner.pan.setTargetAtTime(stereoTrim, now, 0.06);
   }
 
   public setVolume(v: number): void {
@@ -354,14 +433,28 @@ export class AetherAudioEngine {
     let phase = 0;
     this.panAnimTimer = window.setInterval(() => {
       if (!this.ctx || !this.panner || !this.isPlaying) return;
-      const metrics = computeRoomCalibrationMetrics(this.listenerPos, this.roomMaterial);
+      const now = this.ctx.currentTime;
       if (this.profile === 'spatial') {
         phase += 0.075;
         const sweep = Math.sin(phase) * 0.28;
-        const combined = Math.max(-0.98, Math.min(0.98, metrics.stereoPan + sweep));
-        this.panner.pan.setTargetAtTime(combined, this.ctx.currentTime, 0.1);
+        if (this.hrtfPanner && this.hrtfEnabled) {
+          this.applyHrtfPosition(
+            {
+              x: this.hrtfSourcePos.x + Math.sin(phase) * 0.85,
+              y: this.hrtfSourcePos.y + Math.cos(phase * 0.5) * 0.18,
+              z: this.hrtfSourcePos.z
+            },
+            now,
+            0.1
+          );
+        }
+        const basePan = this.hrtfPanner && this.hrtfEnabled ? this.stereoPanTarget * 0.28 : this.stereoPanTarget;
+        const combined = Math.max(-0.98, Math.min(0.98, basePan + sweep * 0.5));
+        this.panner.pan.setTargetAtTime(combined, now, 0.1);
       } else {
-        this.panner.pan.setTargetAtTime(metrics.stereoPan, this.ctx.currentTime, 0.08);
+        this.applyHrtfPosition(this.hrtfSourcePos, now, 0.08);
+        const basePan = this.hrtfPanner && this.hrtfEnabled ? this.stereoPanTarget * 0.28 : this.stereoPanTarget;
+        this.panner.pan.setTargetAtTime(basePan, now, 0.08);
       }
     }, 90);
 
