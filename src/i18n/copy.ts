@@ -251,18 +251,18 @@ export const COPY: Record<Locale, CopyBundle> = {
       collection: 'Collection',
       bag: 'Bag',
       compare: 'Compare',
-      versionBadge: 'V5.0 PRO',
+      versionBadge: 'V6.0 PRO',
       themeDark: 'Atelier Obsidian',
       themeLight: 'Gallery Alabaster',
       soundOn: 'Tactile Detent On',
       soundOff: 'Tactile Detent Off'
     },
     hero: {
-      eyebrow: 'SERIES 05 / SBIR PLACEMENT CAD, ROOM PHYSICS & ACOUSTIC DSP',
+      eyebrow: 'SERIES 06 / 3D RAY-TRACED ACOUSTIC CHAMBER & BINAURAL HRTF STUDIO',
       titleLine1: 'Sculpted',
       titleItalic: 'Silence.',
       subtitle:
-        'Machined from solid aerospace titanium, brass, and kiln-fired ceramic. Experience 360-degree phase-coherent spatial audio with live FFT acoustic ripples and bespoke laser chassis engraving.',
+        'Machined from solid aerospace titanium, brass, and kiln-fired ceramic. Drag speakers & listener directly inside our 60fps 3D ray-traced listening chamber, install physical Nordic Oak QRD diffusers on walls, and audition binaural HRTF acoustics live.',
       interactiveHint: 'Drag to orbit 3D hardware',
       explodeOn: 'Assemble',
       explodeOff: 'Exploded View',
@@ -300,11 +300,11 @@ export const COPY: Record<Locale, CopyBundle> = {
       shippingNoteSuffix: '.'
     },
     marquee: [
-      'SERIES 05 / CARDAS GOLDEN-RATIO SBIR 2D PLACEMENT CAD',
+      'SERIES 06 / 60FPS 3D ACOUSTIC RAY-TRACING & STANDING-WAVE HEATMAP',
+      'LIVE WEB AUDIO BINAURAL HRTF PANNER & ROOM CONVOLUTION DSP',
+      'CLICKABLE 3D NORDIC OAK QRD DIFFUSERS & CORNER BASS TRAPS',
       '0.0018% THD+N CLASS-D GaN REFERENCE STAGE',
-      'MULTI-BAND SABINE & EYRING RT60 ROOM SIMULATOR',
-      'EQUILATERAL 60° STEREO TRIANGLE & SUB-MS ITD PRECISION',
-      '5-BAND REAL-TIME PARAMETRIC BIQUAD DSP ENGINE',
+      'CARDAS GOLDEN-RATIO SBIR 2D PLACEMENT CAD & SUB-MS ITD',
       'MBBANK VIETQR BESPOKE COMMISSION & SERIALIZED CERT'
     ],
     anatomy: {
@@ -498,7 +498,7 @@ export const COPY: Record<Locale, CopyBundle> = {
       atelierTitle: 'ATELIER LOCATIONS',
       atelierLines: ['ZURICH / BAHNHOFSTRASSE 42', 'TOKYO / AOYAMA PAVILION', 'HO CHI MINH CITY / LAB 03'],
       craftTitle: 'ENGINEERING STANDARDS',
-      craftLines: ['ISO-3745 ANECHOIC VERIFIED', '0.0018% THD+N GaN BENCHMARK', 'SERIES 03 V3.0 AUDIOPHILE PRO'],
+      craftLines: ['ISO-3745 ANECHOIC VERIFIED', '0.0018% THD+N GaN BENCHMARK', 'SERIES 06 V6.0 RAY-TRACED PRO'],
       credits: 'Crafted by Truong Van Tinh (tvt987) — Principal Full-Stack & Creative Systems Showcase',
       rights: '© 2026 AETHER ACOUSTICS ATELIER. ALL RIGHTS RESERVED.'
     },
@@ -520,18 +520,18 @@ export const COPY: Record<Locale, CopyBundle> = {
       collection: 'Bộ Sưu Tập',
       bag: 'Túi Hàng',
       compare: 'So Sánh',
-      versionBadge: 'V5.0 PRO',
+      versionBadge: 'V6.0 PRO',
       themeDark: 'Atelier Hắc Diện',
       themeLight: 'Phòng Trưng Bày Thạch Cao',
       soundOn: 'Bật Tiếng Khấc Cơ Khí',
       soundOff: 'Tắt Tiếng Khấc Cơ Khí'
     },
     hero: {
-      eyebrow: 'DÒNG 05 / CAD BỐ TRÍ LOA SBIR, SÓNG ĐỨNG & DSP V5.0',
+      eyebrow: 'DÒNG 06 / BUỒNG ÂM HỌC DÒ TIA 3D & STUDIO BINAURAL HRTF V6.0',
       titleLine1: 'Điêu Khắc',
       titleItalic: 'Tĩnh Lặng.',
       subtitle:
-        'Phay CNC nguyên khối từ titan hàng không, đồng thau ánh lụa và gốm khoáng nung mờ. Trải nghiệm âm thanh không gian đồng pha 360 độ kết hợp sóng âm 3D phản ứng FFT thời gian thực và khắc laser trực tiếp lên thân vỏ.',
+        'Phay CNC nguyên khối từ titan hàng không, đồng thau ánh lụa và gốm khoáng. Kéo loa & ghế trực tiếp trong buồng âm dò tia 3D 60fps, gắn tán âm gỗ Sồi QRD lên tường và nghe thử trường âm hai tai HRTF thời gian thực.',
       interactiveHint: 'Kéo để xoay thiết bị 3D',
       explodeOn: 'Lắp Ghép Lại',
       explodeOff: 'Chế Độ Bóc Tách',
@@ -569,11 +569,11 @@ export const COPY: Record<Locale, CopyBundle> = {
       shippingNoteSuffix: '.'
     },
     marquee: [
-      'DÒNG 05 / CAD BỐ TRÍ LOA TỶ LỆ VÀNG CARDAS & SBIR',
+      'DÒNG 06 / BUỒNG ÂM HỌC DÒ TIA 3D 60FPS & BẢN ĐỒ SÓNG ĐỨNG',
+      'ÂM THANH KHÔNG GIAN HAI TAI WEB AUDIO HRTF & CONVOLUTION',
+      'GẮN TÁN ÂM GỖ SỒI QRD & BẪY TRẦM GÓC TRỰC TIẾP TRÊN TƯỜNG 3D',
       '0.0018% THD+N KHUẾCH ĐẠI CLASS-D GaN THAM CHIẾU',
-      'MÔ PHỎNG RT60 ĐA DẢI SABINE & EYRING',
-      'TAM GIÁC STEREO ĐỀU 60° & ĐO TRỄ LIÊN TAI ITD',
-      'BỘ CÂN CHỈNH PARAMETRIC EQ 5 BĂNG TẦN THỰC',
+      'CAD BỐ TRÍ LOA TỶ LỆ VÀNG CARDAS & ĐO TRỄ LIÊN TAI ITD',
       'ĐẶT CHẾ TÁC QUA MBBANK VIETQR & CHỨNG THƯ SỐ SERI'
     ],
     anatomy: {
@@ -767,7 +767,7 @@ export const COPY: Record<Locale, CopyBundle> = {
       atelierTitle: 'HỆ THỐNG ATELIER',
       atelierLines: ['ZURICH / BAHNHOFSTRASSE 42', 'TOKYO / AOYAMA PAVILION', 'TP. HỒ CHÍ MINH / LAB 03'],
       craftTitle: 'TIÊU CHUẨN CHẾ TÁC',
-      craftLines: ['KIỂM ĐỊNH TIÊU ÂM ISO-3745', 'CHUẨN MÉO HÀI 0.0018% THD+N GaN', 'NỀN TẢNG DÒNG 03 V3.0 PRO'],
+      craftLines: ['KIỂM ĐỊNH TIÊU ÂM ISO-3745', 'CHUẨN MÉO HÀI 0.0018% THD+N GaN', 'NỀN TẢNG DÒNG 06 V6.0 RAY-TRACED PRO'],
       credits: 'Thiết kế & lập trình bởi Trương Văn Tình (tvt987) — Showcase Full-Stack & Creative Systems',
       rights: '© 2026 AETHER ACOUSTICS ATELIER. BẢO LƯU MỌI QUYỀN.'
     },

@@ -61,6 +61,15 @@ export class AetherAudioEngine {
   private stepIndex = 0;
   private activeNodes: AudioNode[] = [];
   private impulseCache: Map<RoomMaterialId, AudioBuffer> = new Map();
+  private chamberImpulseCache: Map<string, AudioBuffer> = new Map();
+  private chamberDspOverride: {
+    wetMix: number;
+    dryMix: number;
+    rt60Sec: number;
+    bassModeDb: number;
+    presenceGlareDb: number;
+  } | null = null;
+  private lastChamberImpulseKey = '';
   private listeners: Set<EngineStateListener> = new Set();
   private scratchFreq = new Uint8Array(128);
 
@@ -244,6 +253,46 @@ export class AetherAudioEngine {
     return impulse;
   }
 
+  private getOrBuildChamberImpulse(ctx: AudioContext, rt60Sec: number, presenceGlareDb: number): AudioBuffer {
+    const qRt = Math.max(0.2, Math.min(1.0, Math.round(rt60Sec * 20) / 20));
+    const qBright = presenceGlareDb > 1.2 ? 'bright' : 'damped';
+    const key = `${qRt.toFixed(2)}-${qBright}`;
+    const cached = this.chamberImpulseCache.get(key);
+    if (cached) return cached;
+
+    const rate = ctx.sampleRate;
+    const durationSec = Math.max(0.28, Math.min(1.35, qRt * 1.45));
+    const length = Math.max(512, Math.floor(rate * durationSec));
+    const impulse = ctx.createBuffer(2, length, rate);
+    const decayExp = 6.91 / Math.max(0.18, qRt);
+    const lpWeight = qBright === 'bright' ? 0.32 : 0.76;
+
+    // Early specular reflection taps (ms) so bare room produces distinct slap & treated room dries out
+    const earlyTapsMs = [5.2, 8.7, 13.4, 19.1, 26.8];
+    const earlyTapGain = qBright === 'bright' ? 0.42 : 0.14;
+
+    for (let ch = 0; ch < 2; ch++) {
+      const data = impulse.getChannelData(ch);
+      let prev = 0;
+      for (let i = 0; i < length; i++) {
+        const tSec = i / rate;
+        const env = Math.exp(-decayExp * tSec) * Math.min(1, i / (rate * 0.008));
+        const noise = Math.random() * 2 - 1;
+        prev = prev * lpWeight + noise * (1 - lpWeight);
+        data[i] = prev * env * (ch === 0 ? 0.96 : 1.0);
+      }
+      for (let k = 0; k < earlyTapsMs.length; k++) {
+        const tapIdx = Math.floor(((earlyTapsMs[k] + ch * 0.65) / 1000) * rate);
+        if (tapIdx > 0 && tapIdx < length) {
+          data[tapIdx] += earlyTapGain * Math.pow(0.74, k) * (k % 2 === 0 ? 1 : -1);
+        }
+      }
+    }
+
+    this.chamberImpulseCache.set(key, impulse);
+    return impulse;
+  }
+
   public setProfile(profile: DspProfileId): void {
     this.profile = profile;
     this.eqBands = createEqBandsForProfile(profile);
@@ -283,7 +332,8 @@ export class AetherAudioEngine {
   }
 
   public setRoomCalibration(materialId: RoomMaterialId, listenerPos: ListenerPosition): void {
-    const materialChanged = this.roomMaterial !== materialId;
+    const materialChanged = this.roomMaterial !== materialId || this.chamberDspOverride !== null;
+    this.chamberDspOverride = null;
     this.roomMaterial = materialId;
     this.listenerPos = { ...listenerPos };
     const metrics = computeRoomCalibrationMetrics(this.listenerPos, this.roomMaterial);
@@ -306,7 +356,9 @@ export class AetherAudioEngine {
     legacyRoomMaterial: RoomMaterialId;
     hrtfEnabled?: boolean;
   }): void {
-    const materialChanged = this.roomMaterial !== params.legacyRoomMaterial;
+    const materialChanged =
+      this.roomMaterial !== params.legacyRoomMaterial || this.chamberDspOverride !== null;
+    this.chamberDspOverride = null;
     this.roomMaterial = params.legacyRoomMaterial;
     this.hrtfSourcePos = { ...params.hrtfSourcePos };
     this.stereoPanTarget = Math.max(-0.95, Math.min(0.95, params.stereoPan));
@@ -317,6 +369,44 @@ export class AetherAudioEngine {
     if (!this.ctx) return;
     if (materialChanged && this.convolver) {
       this.convolver.buffer = this.getOrBuildRoomImpulse(this.ctx, this.roomMaterial);
+    }
+    this.applyAllAudioParams(false);
+  }
+
+  /**
+   * Drives real-time Web Audio Binaural HRTF PannerNode, dynamic Ray-Traced Room Convolution,
+   * and Room-Mode Biquad EQ directly from the v6.0 3D Acoustic Chamber stage.
+   */
+  public setChamberAcousticState(params: {
+    hrtfSourcePos: { x: number; y: number; z: number };
+    stereoPan: number;
+    wetMix: number;
+    dryMix: number;
+    rt60Sec: number;
+    bassModeDb: number;
+    presenceGlareDb: number;
+  }): void {
+    this.hrtfEnabled = true;
+    this.hrtfSourcePos = { ...params.hrtfSourcePos };
+    this.stereoPanTarget = Math.max(-0.95, Math.min(0.95, params.stereoPan));
+    this.chamberDspOverride = {
+      wetMix: params.wetMix,
+      dryMix: params.dryMix,
+      rt60Sec: params.rt60Sec,
+      bassModeDb: params.bassModeDb,
+      presenceGlareDb: params.presenceGlareDb
+    };
+
+    if (!this.ctx) return;
+    const qRt = Math.max(0.2, Math.min(1.0, Math.round(params.rt60Sec * 20) / 20));
+    const nextKey = `${qRt.toFixed(2)}-${params.presenceGlareDb > 1.2 ? 'bright' : 'damped'}`;
+    if (this.convolver && nextKey !== this.lastChamberImpulseKey) {
+      this.lastChamberImpulseKey = nextKey;
+      this.convolver.buffer = this.getOrBuildChamberImpulse(
+        this.ctx,
+        params.rt60Sec,
+        params.presenceGlareDb
+      );
     }
     this.applyAllAudioParams(false);
   }
@@ -351,11 +441,16 @@ export class AetherAudioEngine {
     const now = this.ctx.currentTime;
     const tc = immediate ? 0.005 : 0.14;
 
-    // Apply all 5 Parametric EQ bands
+    // Apply all 5 Parametric EQ bands (+ subtle v6.0 Chamber room-mode coloration when active)
     for (const band of this.eqBands) {
       const node = this.eqNodes.get(band.id);
       if (node) {
-        node.gain.setTargetAtTime(clampEqGain(band.gainDb), now, tc);
+        let extraDb = 0;
+        if (this.chamberDspOverride) {
+          if (band.id === 'sub') extraDb = this.chamberDspOverride.bassModeDb * 0.72;
+          else if (band.id === 'presence') extraDb = this.chamberDspOverride.presenceGlareDb * 0.55;
+        }
+        node.gain.setTargetAtTime(clampEqGain(band.gainDb + extraDb), now, tc);
       }
     }
 
@@ -363,11 +458,18 @@ export class AetherAudioEngine {
     this.shaper.curve =
       this.profile === 'warm' ? this.createWarmTubeCurve() : this.createLinearCurve();
 
-    // Combine Room Material acoustics + DSP Profile reverb character
-    const mat = ROOM_MATERIALS[this.roomMaterial];
-    const spatialWetBoost = this.profile === 'spatial' ? 0.24 : this.profile === 'warm' ? 0.06 : 0;
-    const targetWet = Math.min(0.88, mat.wetMix + spatialWetBoost);
-    const targetDry = Math.max(0.45, mat.dryMix - (this.profile === 'spatial' ? 0.14 : 0));
+    // Combine Room Material / 3D Chamber acoustics + DSP Profile reverb character
+    let targetWet: number;
+    let targetDry: number;
+    if (this.chamberDspOverride) {
+      targetWet = Math.min(0.85, this.chamberDspOverride.wetMix);
+      targetDry = Math.max(0.55, this.chamberDspOverride.dryMix);
+    } else {
+      const mat = ROOM_MATERIALS[this.roomMaterial];
+      const spatialWetBoost = this.profile === 'spatial' ? 0.24 : this.profile === 'warm' ? 0.06 : 0;
+      targetWet = Math.min(0.88, mat.wetMix + spatialWetBoost);
+      targetDry = Math.max(0.45, mat.dryMix - (this.profile === 'spatial' ? 0.14 : 0));
+    }
 
     this.dryGain.gain.setTargetAtTime(targetDry, now, tc);
     this.wetGain.gain.setTargetAtTime(targetWet, now, tc);
@@ -737,6 +839,7 @@ export class AetherAudioEngine {
   public dispose(): void {
     this.stop();
     this.impulseCache.clear();
+    this.chamberImpulseCache.clear();
     if (this.ctx && this.ctx.state !== 'closed') {
       void this.ctx.close();
     }

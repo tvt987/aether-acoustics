@@ -1,9 +1,9 @@
 {
   "name": "aether-acoustics",
   "private": true,
-  "version": "5.0.0",
+  "version": "6.0.0",
   "type": "module",
-  "description": "AETHER ACOUSTICS v5.0 — Nordic Studio Speaker Placement SBIR CAD Floorplan, Stereo Imaging Precision & .NET 10 Acoustic Monorepo",
+  "description": "AETHER ACOUSTICS v6.0 — Live 3D Ray-Traced Acoustic Chamber, Binaural HRTF Spatial Audio Studio & .NET 10 Acoustic Monorepo",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",

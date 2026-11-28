@@ -29,7 +29,8 @@ export default defineConfig({
           }
           if (
             (id.includes('/src/engines/') || id.includes('\\src\\engines\\')) &&
-            !id.includes('speakerPlacementEngine')
+            !id.includes('speakerPlacementEngine') &&
+            !id.includes('acousticRayTracerEngine')
           ) {
             return 'engines';
           }

@@ -9,6 +9,7 @@ import {
   Move3d,
   Plus,
   QrCode,
+  Radio,
   ShieldCheck,
   Sliders,
   Sparkles,
@@ -35,9 +36,14 @@ import {
   type CurrencyCode
 } from '../engines/commerce';
 import { getSharedAudioEngine } from '../engines/audioEngine';
-import type { CameraPresetId, StudioLightingMoodId } from '../types/studio';
+import type {
+  CameraPresetId,
+  HeroStageModeId,
+  StudioLightingMoodId
+} from '../types/studio';
 
 const AetherStage3D = lazy(() => import('./AetherStage3D'));
+const AetherChamberStage = lazy(() => import('./AetherChamberStage'));
 
 interface HeroConfiguratorProps {
   copy: CopyBundle['hero'];
@@ -97,6 +103,7 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
   onExportSpecSheet,
   onDetentClick
 }) => {
+  const [stageMode, setStageMode] = useState<HeroStageModeId>('chamber');
   const [exploded, setExploded] = useState(false);
   const [wireframe, setWireframe] = useState(false);
   const [cameraPreset, setCameraPreset] = useState<CameraPresetId>('hero');
@@ -127,11 +134,24 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
     }
   };
 
+  const handleStageModeSwitch = (mode: HeroStageModeId) => {
+    onDetentClick(mode === 'chamber' ? 1.18 : mode === 'exploded' ? 1.14 : 1.04);
+    setStageMode(mode);
+    if (mode === 'exploded') {
+      setExploded(true);
+      setCameraPreset('exploded');
+    } else if (mode === 'sculpture') {
+      setExploded(false);
+      setCameraPreset('hero');
+    }
+  };
+
   const handleToggleExploded = () => {
     onDetentClick(exploded ? 0.92 : 1.16);
     const next = !exploded;
     setExploded(next);
     setCameraPreset(next ? 'exploded' : 'hero');
+    setStageMode(next ? 'exploded' : 'sculpture');
   };
 
   const handleToggleAudioPulse = async () => {
@@ -209,19 +229,19 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
   return (
     <section
       id="studio"
-      className="relative overflow-hidden border-b border-hairline pt-20 pb-14 sm:pt-24 sm:pb-20"
+      className="relative overflow-hidden border-b border-hairline pt-18 pb-10 sm:pt-[76px] sm:pb-12"
     >
       <div className="mx-auto max-w-[1440px] px-4 sm:px-8">
-        {/* Top Editorial Masthead Row */}
-        <div className="mb-7 grid grid-cols-1 items-end gap-5 lg:grid-cols-12">
+        {/* Top Editorial Masthead Row — Sculpted Compact Proportions so Full 3D Chamber Fits Above 900px Fold */}
+        <div className="mb-4 grid grid-cols-1 items-end gap-3 lg:grid-cols-12">
           <div className="lg:col-span-7">
-            <div className="mb-2.5 flex items-center gap-3">
+            <div className="mb-1.5 flex items-center gap-2.5">
               <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-vermilion)]" />
-              <span className="font-mono-tech text-[11px] tracking-[0.22em] text-[var(--text-muted)] uppercase">
+              <span className="font-mono-tech text-[10px] tracking-[0.2em] text-[var(--text-muted)] uppercase">
                 {copy.eyebrow}
               </span>
             </div>
-            <h1 className="font-display text-5xl leading-[0.94] font-bold tracking-[-0.03em] sm:text-6xl xl:text-[68px]">
+            <h1 className="font-display text-4xl leading-[0.94] font-bold tracking-[-0.03em] sm:text-5xl xl:text-[56px]">
               <span>{copy.titleLine1} </span>
               <span className="font-editorial font-normal italic text-[var(--accent-brass)]">
                 {copy.titleItalic}
@@ -229,236 +249,322 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
             </h1>
           </div>
 
-          <div className="lg:col-span-5 lg:pb-1">
-            <p className="max-w-lg text-sm leading-relaxed text-[var(--text-secondary)]">
+          <div className="lg:col-span-5 lg:pb-0.5">
+            <p className="max-w-lg text-xs leading-relaxed text-[var(--text-secondary)] sm:text-[13px]">
               {copy.subtitle}
             </p>
-            <div className="mt-3 flex flex-wrap items-center gap-3.5 font-mono-tech text-[10px] tracking-[0.18em] text-[var(--text-muted)] uppercase">
+            <div className="mt-2 flex flex-wrap items-center gap-3 font-mono-tech text-[9.5px] tracking-[0.16em] text-[var(--text-muted)] uppercase">
               <span>24 HZ — 38 KHZ</span>
               <span className="h-3 w-px bg-[var(--border-strong)]" />
               <span>0.0018% THD+N GaN</span>
               <span className="h-3 w-px bg-[var(--border-strong)]" />
-              <span>HRTF 3D DSP V5.0</span>
+              <span>RAY-TRACED HRTF 3D V6.0</span>
             </div>
           </div>
         </div>
 
         {/* Flagship 3D PBR Stage + Bespoke Studio Configurator Grid */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-stretch">
-          {/* LEFT: Real-Time Three.js 3D Product Stage */}
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
+          {/* LEFT: Real-Time Three.js 3D Ray-Traced Acoustic Chamber & Product Stage */}
           <div
-            className="relative flex min-h-[520px] flex-col justify-between overflow-hidden rounded-2xl border border-hairline shadow-[var(--shadow-ambient)] transition-all duration-500 sm:min-h-[620px] lg:col-span-7"
+            className="relative flex h-[560px] flex-col justify-between overflow-hidden rounded-2xl border border-hairline shadow-[var(--shadow-ambient)] transition-all duration-500 sm:h-[640px] lg:sticky lg:top-20 lg:col-span-7 lg:h-[662px]"
             style={STAGE_MOOD_BACKGROUNDS[lightingMood]}
           >
-            {/* Top-left telemetry & top-right engineering + audio reactive toggles */}
-            <div className="pointer-events-none relative z-10 flex flex-wrap items-start justify-between gap-2 p-3.5 sm:p-5">
-              <div className="pointer-events-auto flex flex-wrap items-center gap-2">
-                <div
-                  className={`hidden items-center gap-2 rounded-full border px-3 py-1.5 backdrop-blur-md sm:flex ${
-                    isDaylightStage
-                      ? 'border-black/15 bg-white/75 text-[#121316]'
-                      : 'border-white/15 bg-black/50 text-[#f4f2ed]'
-                  }`}
-                >
-                  <Move3d className="h-3.5 w-3.5 text-[var(--accent-vermilion)]" />
-                  <span className="font-mono-tech text-[10px] tracking-[0.14em] uppercase">
-                    {copy.interactiveHint}
-                  </span>
-                </div>
-
-                {/* Live Audio-Reactive 3D Ripple Trigger */}
-                <button
-                  type="button"
-                  id="hero-audio-pulse-btn"
-                  onClick={handleToggleAudioPulse}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 font-mono-tech text-[9px] font-semibold tracking-[0.12em] uppercase backdrop-blur-md transition-all sm:px-3 sm:text-[10px] sm:tracking-[0.14em] ${
-                    audioLive
-                      ? 'border-[var(--accent-vermilion)] bg-[var(--accent-vermilion)] text-white shadow-md'
-                      : isDaylightStage
-                        ? 'border-black/15 bg-white/75 text-[#121316] hover:border-black/35'
-                        : 'border-white/15 bg-black/50 text-[#f4f2ed] hover:border-white/35'
-                  }`}
-                >
-                  <Activity className={`h-3 w-3 sm:h-3.5 sm:w-3.5 ${audioLive ? 'animate-pulse' : 'text-[var(--accent-vermilion)]'}`} />
-                  <span>{audioLive ? copy.audioPulseOn : copy.audioPulseOff}</span>
-                </button>
-              </div>
-
-              <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
-                <button
-                  type="button"
-                  id="toggle-exploded-btn"
-                  onClick={handleToggleExploded}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 font-mono-tech text-[9px] font-medium tracking-[0.11em] uppercase backdrop-blur-md transition-all sm:px-3 sm:text-[10px] sm:tracking-[0.13em] ${
-                    exploded
-                      ? 'border-[var(--accent-vermilion)] bg-[var(--accent-vermilion)] text-white'
-                      : isDaylightStage
-                        ? 'border-black/15 bg-white/75 text-[#121316] hover:border-black/35'
-                        : 'border-white/15 bg-black/50 text-[#f4f2ed] hover:border-white/35'
-                  }`}
-                >
-                  <Layers className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                  <span>{exploded ? copy.explodeOn : copy.explodeOff}</span>
-                </button>
-
-                <button
-                  type="button"
-                  id="toggle-wireframe-btn"
-                  onClick={() => {
-                    onDetentClick(1.05);
-                    setWireframe((w) => !w);
-                  }}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 font-mono-tech text-[9px] font-medium tracking-[0.11em] uppercase backdrop-blur-md transition-all sm:px-3 sm:text-[10px] sm:tracking-[0.13em] ${
-                    wireframe
-                      ? 'border-[var(--accent-brass)] bg-[var(--accent-brass)] text-[#0b0b0d]'
-                      : isDaylightStage
-                        ? 'border-black/15 bg-white/75 text-[#121316] hover:border-black/35'
-                        : 'border-white/15 bg-black/50 text-[#f4f2ed] hover:border-white/35'
-                  }`}
-                >
-                  <Box className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                  <span>{wireframe ? copy.wireframeOn : copy.wireframeOff}</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Interactive Three.js WebGL2 Canvas (Lazy Code-Split Chunk) */}
-            <div className="absolute inset-0">
-              <Suspense
-                fallback={
-                  <div className="flex h-full w-full flex-col items-center justify-center gap-3">
-                    <div className="h-12 w-12 animate-spin rounded-full border-2 border-[var(--border-strong)] border-t-[var(--accent-vermilion)]" />
-                    <span className="font-mono-tech text-[10px] tracking-[0.22em] text-[var(--text-muted)] uppercase">
-                      INITIALIZING 3D ACOUSTIC STAGE
-                    </span>
-                  </div>
-                }
+            {/* Primary Hero Stage Mode Switcher: [3D ACOUSTIC CHAMBER | SPEAKER SCULPTURE | EXPLODED CAD] */}
+            <div className="pointer-events-none absolute top-0 right-0 left-0 z-20 flex flex-wrap items-center justify-between gap-2 px-2.5 pt-2.5 sm:px-3.5 sm:pt-3">
+              <div
+                className={`pointer-events-auto inline-flex items-center gap-0.5 rounded-full border p-0.5 backdrop-blur-md ${
+                  isDaylightStage
+                    ? 'border-black/15 bg-white/86 text-[#121316]'
+                    : 'border-white/15 bg-[#0a0c12]/82 text-[#f4f2ed]'
+                }`}
+                role="tablist"
+                aria-label="Primary 3D stage view mode"
               >
-                <AetherStage3D
-                  finishId={finishId}
-                  standId={standId}
-                  explodeFactor={effectiveExplodeFactor}
-                  wireframeMode={wireframe}
-                  cameraPreset={cameraPreset}
-                  lightingMood={lightingMood}
-                  engravingText={engraving}
-                  theme={theme}
-                  interactive
-                  cursorHint="drag3d"
-                />
-              </Suspense>
-            </div>
-
-            {/* Bottom Controls: 4 Studio Lighting Moods + 4 Smooth Camera Angles + Finish Readout */}
-            <div className="pointer-events-none relative z-10 flex flex-col gap-2 p-3.5 sm:gap-2.5 sm:p-5">
-              {/* Lighting Mood Switcher Row */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div
-                  className={`pointer-events-auto inline-flex flex-wrap items-center gap-1 rounded-2xl border p-1 backdrop-blur-md sm:rounded-full ${
-                    isDaylightStage
-                      ? 'border-black/15 bg-white/80 text-[#121316]'
-                      : 'border-white/15 bg-black/55 text-[#f4f2ed]'
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={stageMode === 'chamber'}
+                  id="stage-mode-chamber-btn"
+                  onClick={() => handleStageModeSwitch('chamber')}
+                  className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 font-mono-tech text-[8.5px] font-semibold tracking-[0.07em] uppercase transition-all sm:gap-1.5 sm:px-3 sm:py-1 sm:text-[9.5px] ${
+                    stageMode === 'chamber'
+                      ? 'bg-[var(--accent-vermilion)] text-white shadow-sm'
+                      : 'opacity-78 hover:opacity-100'
                   }`}
-                  role="group"
-                  aria-label={copy.lightingLabel}
                 >
-                  <span className="hidden items-center gap-1 px-2 font-mono-tech text-[9px] tracking-[0.16em] opacity-65 uppercase sm:inline-flex">
-                    <SunMedium className="h-3 w-3 text-[var(--accent-brass)]" />
-                    {copy.lightingLabel}
+                  <Radio className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
+                  <span>
+                    {locale === 'vi' ? 'Buồng 3D' : '3D Chamber'}
+                    <span className="hidden sm:inline">
+                      {locale === 'vi' ? ' Dò Tia' : ' (Ray-Traced)'}
+                    </span>
                   </span>
-                  {lightingOptions.map((mood) => {
-                    const active = mood.id === lightingMood;
-                    return (
-                      <button
-                        key={mood.id}
-                        type="button"
-                        data-lighting-mood={mood.id}
-                        onClick={() => {
-                          onDetentClick(1.08);
-                          onLightingMoodChange(mood.id);
-                        }}
-                        className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1 font-mono-tech text-[9px] tracking-[0.08em] uppercase transition-all sm:px-2.5 sm:text-[10px] sm:tracking-[0.1em] ${
-                          active
-                            ? mood.id === 'blueprint'
-                              ? 'bg-[#38bdf8] font-semibold text-[#07101e]'
-                              : mood.id === 'amber'
-                                ? 'bg-[#f59e0b] font-semibold text-[#160d07]'
-                                : isDaylightStage
-                                  ? 'bg-[#121316] font-semibold text-[#f4f1ea]'
-                                  : 'bg-[#f4f2ed] font-semibold text-[#0b0b0d]'
-                            : 'opacity-75 hover:opacity-100'
-                        }`}
-                      >
-                        <span
-                          className="h-2 w-2 rounded-full border border-white/30"
-                          style={{ backgroundColor: mood.dot }}
-                        />
-                        <span>{mood.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+                </button>
+
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={stageMode === 'sculpture'}
+                  id="stage-mode-sculpture-btn"
+                  onClick={() => handleStageModeSwitch('sculpture')}
+                  className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 font-mono-tech text-[8.5px] font-semibold tracking-[0.07em] uppercase transition-all sm:px-3 sm:py-1 sm:text-[9.5px] ${
+                    stageMode === 'sculpture'
+                      ? isDaylightStage
+                        ? 'bg-[#121316] text-[#f4f1ea]'
+                        : 'bg-[#f4f2ed] text-[#0b0b0d]'
+                      : 'opacity-78 hover:opacity-100'
+                  }`}
+                >
+                  <Compass className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
+                  <span>
+                    {locale === 'vi' ? 'Loa' : 'Speaker'}
+                    <span className="hidden sm:inline">
+                      {locale === 'vi' ? ' 3D' : ' Sculpture'}
+                    </span>
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={stageMode === 'exploded'}
+                  id="stage-mode-exploded-btn"
+                  onClick={() => handleStageModeSwitch('exploded')}
+                  className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 font-mono-tech text-[8.5px] font-semibold tracking-[0.07em] uppercase transition-all sm:px-3 sm:py-1 sm:text-[9.5px] ${
+                    stageMode === 'exploded'
+                      ? 'bg-[var(--accent-brass)] text-[#0b0b0d]'
+                      : 'opacity-78 hover:opacity-100'
+                  }`}
+                >
+                  <Layers className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
+                  <span>{locale === 'vi' ? 'Bóc Tách' : 'Exploded CAD'}</span>
+                </button>
               </div>
 
-              {/* Camera Angles + Active Finish Pill Row */}
-              <div className="flex flex-wrap items-end justify-between gap-2.5 sm:gap-3">
-                <div
-                  className={`pointer-events-auto flex flex-wrap items-center gap-1 rounded-2xl border p-1 backdrop-blur-md sm:rounded-full ${
-                    isDaylightStage
-                      ? 'border-black/15 bg-white/80 text-[#121316]'
-                      : 'border-white/15 bg-black/55 text-[#f4f2ed]'
-                  }`}
-                  role="group"
-                  aria-label="Camera angles"
+              {/* Compact Studio Lighting Swatch Switcher */}
+              <div
+                className={`pointer-events-auto hidden items-center gap-1 rounded-full border p-1 backdrop-blur-md sm:inline-flex ${
+                  isDaylightStage
+                    ? 'border-black/15 bg-white/84 text-[#121316]'
+                    : 'border-white/15 bg-[#0a0c12]/80 text-[#f4f2ed]'
+                }`}
+                role="group"
+                aria-label={copy.lightingLabel}
+              >
+                <SunMedium className="mx-1 h-3 w-3 text-[var(--accent-brass)]" />
+                {lightingOptions.map((mood) => {
+                  const active = mood.id === lightingMood;
+                  return (
+                    <button
+                      key={mood.id}
+                      type="button"
+                      data-lighting-mood={mood.id}
+                      title={mood.label}
+                      aria-label={mood.label}
+                      onClick={() => {
+                        onDetentClick(1.08);
+                        onLightingMoodChange(mood.id);
+                      }}
+                      className={`h-4 w-4 rounded-full border transition-transform ${
+                        active
+                          ? 'scale-110 border-[var(--accent-vermilion)] ring-2 ring-[var(--accent-vermilion)]/55'
+                          : 'border-white/35 opacity-75 hover:opacity-100'
+                      }`}
+                      style={{ backgroundColor: mood.dot }}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+
+            {stageMode === 'chamber' ? (
+              <div className="relative h-full w-full flex-1">
+                <Suspense
+                  fallback={
+                    <div className="flex h-full w-full flex-col items-center justify-center gap-3">
+                      <div className="h-12 w-12 animate-spin rounded-full border-2 border-[var(--border-strong)] border-t-[var(--accent-vermilion)]" />
+                      <span className="font-mono-tech text-[10px] tracking-[0.22em] text-[var(--text-muted)] uppercase">
+                        INITIALIZING 3D RAY-TRACED CHAMBER
+                      </span>
+                    </div>
+                  }
                 >
-                  {cameraOptions.map((preset) => {
-                    const active = cameraPreset === preset.id;
-                    return (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        data-camera-preset={preset.id}
-                        onClick={() => handlePreset(preset.id)}
-                        className={`rounded-full px-2.5 py-1 font-mono-tech text-[9px] tracking-[0.1em] uppercase transition-all sm:px-3 sm:py-1.5 sm:text-[10px] sm:tracking-[0.12em] ${
-                          active
-                            ? 'bg-[var(--accent-vermilion)] font-semibold text-white'
-                            : 'opacity-80 hover:opacity-100'
-                        }`}
-                      >
-                        {preset.label}
-                      </button>
-                    );
-                  })}
+                  <AetherChamberStage
+                    locale={locale}
+                    theme={theme}
+                    finishId={finishId}
+                    standId={standId}
+                    lightingMood={lightingMood}
+                    audioLive={audioLive}
+                    onToggleAudio={handleToggleAudioPulse}
+                    onDetentClick={onDetentClick}
+                  />
+                </Suspense>
+              </div>
+            ) : (
+              <>
+                {/* Sculpture / Exploded Top Sub-bar */}
+                <div className="pointer-events-none relative z-10 flex flex-wrap items-start justify-between gap-2 px-3.5 pt-15 sm:px-5 sm:pt-16">
+                  <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+                    <div
+                      className={`hidden items-center gap-2 rounded-full border px-3 py-1.5 backdrop-blur-md sm:flex ${
+                        isDaylightStage
+                          ? 'border-black/15 bg-white/75 text-[#121316]'
+                          : 'border-white/15 bg-black/50 text-[#f4f2ed]'
+                      }`}
+                    >
+                      <Move3d className="h-3.5 w-3.5 text-[var(--accent-vermilion)]" />
+                      <span className="font-mono-tech text-[10px] tracking-[0.14em] uppercase">
+                        {copy.interactiveHint}
+                      </span>
+                    </div>
+
+                    {/* Live Audio-Reactive 3D Ripple Trigger */}
+                    <button
+                      type="button"
+                      id="hero-audio-pulse-btn"
+                      onClick={handleToggleAudioPulse}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 font-mono-tech text-[9px] font-semibold tracking-[0.12em] uppercase backdrop-blur-md transition-all sm:px-3 sm:text-[10px] sm:tracking-[0.14em] ${
+                        audioLive
+                          ? 'border-[var(--accent-vermilion)] bg-[var(--accent-vermilion)] text-white shadow-md'
+                          : isDaylightStage
+                            ? 'border-black/15 bg-white/75 text-[#121316] hover:border-black/35'
+                            : 'border-white/15 bg-black/50 text-[#f4f2ed] hover:border-white/35'
+                      }`}
+                    >
+                      <Activity className={`h-3 w-3 sm:h-3.5 sm:w-3.5 ${audioLive ? 'animate-pulse' : 'text-[var(--accent-vermilion)]'}`} />
+                      <span>{audioLive ? copy.audioPulseOn : copy.audioPulseOff}</span>
+                    </button>
+                  </div>
+
+                  <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
+                    <button
+                      type="button"
+                      id="toggle-exploded-btn"
+                      onClick={handleToggleExploded}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 font-mono-tech text-[9px] font-medium tracking-[0.11em] uppercase backdrop-blur-md transition-all sm:px-3 sm:text-[10px] sm:tracking-[0.13em] ${
+                        exploded
+                          ? 'border-[var(--accent-vermilion)] bg-[var(--accent-vermilion)] text-white'
+                          : isDaylightStage
+                            ? 'border-black/15 bg-white/75 text-[#121316] hover:border-black/35'
+                            : 'border-white/15 bg-black/50 text-[#f4f2ed] hover:border-white/35'
+                      }`}
+                    >
+                      <Layers className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                      <span>{exploded ? copy.explodeOn : copy.explodeOff}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      id="toggle-wireframe-btn"
+                      onClick={() => {
+                        onDetentClick(1.05);
+                        setWireframe((w) => !w);
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 font-mono-tech text-[9px] font-medium tracking-[0.11em] uppercase backdrop-blur-md transition-all sm:px-3 sm:text-[10px] sm:tracking-[0.13em] ${
+                        wireframe
+                          ? 'border-[var(--accent-brass)] bg-[var(--accent-brass)] text-[#0b0b0d]'
+                          : isDaylightStage
+                            ? 'border-black/15 bg-white/75 text-[#121316] hover:border-black/35'
+                            : 'border-white/15 bg-black/50 text-[#f4f2ed] hover:border-white/35'
+                      }`}
+                    >
+                      <Box className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                      <span>{wireframe ? copy.wireframeOn : copy.wireframeOff}</span>
+                    </button>
+                  </div>
                 </div>
 
-                <div
-                  className={`hidden items-center gap-3 rounded-xl border px-3.5 py-2 backdrop-blur-md sm:flex ${
-                    isDaylightStage
-                      ? 'border-black/15 bg-white/80 text-[#121316]'
-                      : 'border-white/15 bg-black/55 text-[#f4f2ed]'
-                  }`}
-                >
-                  <Compass className="h-4 w-4 text-[var(--accent-brass)]" />
-                  <div className="text-right">
-                    <div className="font-mono-tech text-[9px] tracking-[0.18em] opacity-65 uppercase">
-                      AETH-01 V5.0 / {selectedFinish.id.toUpperCase()}
+                {/* Interactive Three.js WebGL2 Speaker Sculpture Canvas */}
+                <div className="absolute inset-0">
+                  <Suspense
+                    fallback={
+                      <div className="flex h-full w-full flex-col items-center justify-center gap-3">
+                        <div className="h-12 w-12 animate-spin rounded-full border-2 border-[var(--border-strong)] border-t-[var(--accent-vermilion)]" />
+                        <span className="font-mono-tech text-[10px] tracking-[0.22em] text-[var(--text-muted)] uppercase">
+                          INITIALIZING 3D ACOUSTIC STAGE
+                        </span>
+                      </div>
+                    }
+                  >
+                    <AetherStage3D
+                      finishId={finishId}
+                      standId={standId}
+                      explodeFactor={effectiveExplodeFactor}
+                      wireframeMode={wireframe}
+                      cameraPreset={cameraPreset}
+                      lightingMood={lightingMood}
+                      engravingText={engraving}
+                      theme={theme}
+                      interactive
+                      cursorHint="drag3d"
+                    />
+                  </Suspense>
+                </div>
+
+                {/* Bottom Controls: 4 Smooth Camera Angles + Finish Readout */}
+                <div className="pointer-events-none relative z-10 flex flex-col gap-2 p-3.5 sm:gap-2.5 sm:p-5">
+                  <div className="flex flex-wrap items-end justify-between gap-2.5 sm:gap-3">
+                    <div
+                      className={`pointer-events-auto flex flex-wrap items-center gap-1 rounded-2xl border p-1 backdrop-blur-md sm:rounded-full ${
+                        isDaylightStage
+                          ? 'border-black/15 bg-white/80 text-[#121316]'
+                          : 'border-white/15 bg-black/55 text-[#f4f2ed]'
+                      }`}
+                      role="group"
+                      aria-label="Camera angles"
+                    >
+                      {cameraOptions.map((preset) => {
+                        const active = cameraPreset === preset.id;
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            data-camera-preset={preset.id}
+                            onClick={() => handlePreset(preset.id)}
+                            className={`rounded-full px-2.5 py-1 font-mono-tech text-[9px] tracking-[0.1em] uppercase transition-all sm:px-3 sm:py-1.5 sm:text-[10px] sm:tracking-[0.12em] ${
+                              active
+                                ? 'bg-[var(--accent-vermilion)] font-semibold text-white'
+                                : 'opacity-80 hover:opacity-100'
+                            }`}
+                          >
+                            {preset.label}
+                          </button>
+                        );
+                      })}
                     </div>
-                    <div className="text-xs font-medium">
-                      {locale === 'en' ? selectedFinish.nameEn : selectedFinish.nameVi}
+
+                    <div
+                      className={`hidden items-center gap-3 rounded-xl border px-3.5 py-2 backdrop-blur-md sm:flex ${
+                        isDaylightStage
+                          ? 'border-black/15 bg-white/80 text-[#121316]'
+                          : 'border-white/15 bg-black/55 text-[#f4f2ed]'
+                      }`}
+                    >
+                      <Compass className="h-4 w-4 text-[var(--accent-brass)]" />
+                      <div className="text-right">
+                        <div className="font-mono-tech text-[9px] tracking-[0.18em] opacity-65 uppercase">
+                          AETH-01 V6.0 / {selectedFinish.id.toUpperCase()}
+                        </div>
+                        <div className="text-xs font-medium">
+                          {locale === 'en' ? selectedFinish.nameEn : selectedFinish.nameVi}
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
-            </div>
+              </>
+            )}
           </div>
 
           {/* RIGHT: Bespoke Studio Configurator Panel */}
-          <div className="surface-card flex flex-col justify-between rounded-2xl border border-hairline p-5 sm:p-6 lg:col-span-5">
-            <div className="space-y-5">
-              <div className="flex items-center justify-between border-b border-hairline pb-3.5">
+          <div className="surface-card flex flex-col justify-between rounded-2xl border border-hairline p-4 sm:p-5 lg:col-span-5">
+            <div className="space-y-3.5">
+              <div className="flex items-center justify-between border-b border-hairline pb-2.5">
                 <div>
                   <span className="font-mono-tech text-[10px] tracking-[0.2em] text-[var(--accent-vermilion)] uppercase">
-                    AETHER ONE · SERIES 05 PRO
+                    AETHER ONE · SERIES 06 PRO
                   </span>
                   <h2 className="font-display mt-0.5 text-xl font-semibold tracking-[-0.01em]">
                     {copy.configuratorTitle}
@@ -621,7 +727,7 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
                         color: finishId !== 'obsidian' ? '#121316' : '#f4f2ed'
                       }}
                     >
-                      AETH-01 / V5.0
+                      AETH-01 / V6.0
                     </span>
                   </div>
                   <div
@@ -641,7 +747,7 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
             </div>
 
             {/* Pricing, Bespoke Add to Bag CTA & Collector Spec Sheet JSON Export */}
-            <div className="mt-5 border-t border-hairline pt-4">
+            <div className="mt-3.5 border-t border-hairline pt-3">
               <div className="mb-3 flex items-baseline justify-between gap-3">
                 <div className="min-w-0">
                   <div className="font-mono-tech text-[10px] tracking-[0.2em] text-[var(--text-muted)] uppercase">

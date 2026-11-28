@@ -318,7 +318,7 @@ export function App() {
       });
       const filename = cert
         ? `aether-certificate-${cert.serialNumber.toLowerCase()}.json`
-        : `aether-one-${finishId}-spec-sheet-v5.json`;
+        : `aether-one-${finishId}-spec-sheet-v6.json`;
       downloadJsonFile(filename, sheet);
     },
     [

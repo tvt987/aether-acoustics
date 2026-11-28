@@ -347,7 +347,7 @@ function paintSpecPlateCanvas(
   ctx.fillText('AETHER ONE  /  AETH-01', 68, 58);
 
   ctx.textAlign = 'right';
-  ctx.fillText('SERIES 03  ·  V3.0', w - 68, 58);
+  ctx.fillText('SERIES 06  ·  V6.0', w - 68, 58);
 
   // Custom Laser Engraved Title (centered, dynamic)
   const display = (engravingText || '').trim().toUpperCase() || 'STUDIO EDITION';
@@ -434,6 +434,7 @@ export const AetherStage3D: React.FC<AetherStage3DProps> = ({
       renderer = new THREE.WebGLRenderer({
         antialias: true,
         alpha: true,
+        preserveDrawingBuffer: true,
         powerPreference: 'high-performance'
       });
     } catch {
