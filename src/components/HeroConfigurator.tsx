@@ -41,6 +41,7 @@ import type {
   HeroStageModeId,
   StudioLightingMoodId
 } from '../types/studio';
+import { formatFpsTelemetry, type FpsTelemetrySample } from '../utils/studioMotion';
 
 const AetherStage3D = lazy(() => import('./AetherStage3D'));
 const AetherChamberStage = lazy(() => import('./AetherChamberStage'));
@@ -62,6 +63,9 @@ interface HeroConfiguratorProps {
   onReserveVietQr: (item: Omit<CartItem, 'quantity'>) => void;
   onExportSpecSheet: () => void;
   onDetentClick: (pitch?: number) => void;
+  stageModeCommand?: { seq: number; mode: HeroStageModeId };
+  animationPaused?: boolean;
+  resetSignal?: number;
 }
 
 const STAGE_MOOD_BACKGROUNDS: Record<StudioLightingMoodId, React.CSSProperties> = {
@@ -101,7 +105,10 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
   onAddBespoke,
   onReserveVietQr,
   onExportSpecSheet,
-  onDetentClick
+  onDetentClick,
+  stageModeCommand,
+  animationPaused = false,
+  resetSignal = 0
 }) => {
   const [stageMode, setStageMode] = useState<HeroStageModeId>('chamber');
   const [exploded, setExploded] = useState(false);
@@ -110,6 +117,29 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
   const [justAdded, setJustAdded] = useState(false);
   const [justExported, setJustExported] = useState(false);
   const [audioLive, setAudioLive] = useState(() => getSharedAudioEngine().getIsPlaying());
+  const [fpsTelemetry, setFpsTelemetry] = useState<FpsTelemetrySample>({
+    fps: 60,
+    frameMs: 16.7,
+    paused: false
+  });
+
+  useEffect(() => {
+    if (!stageModeCommand || stageModeCommand.seq <= 0) return;
+    setStageMode(stageModeCommand.mode);
+    if (stageModeCommand.mode === 'exploded') {
+      setExploded(true);
+      setCameraPreset('exploded');
+    } else if (stageModeCommand.mode === 'sculpture') {
+      setExploded(false);
+      setCameraPreset('hero');
+    }
+  }, [stageModeCommand]);
+
+  useEffect(() => {
+    if (resetSignal > 0 && stageMode !== 'chamber') {
+      setCameraPreset(stageMode === 'exploded' ? 'exploded' : 'hero');
+    }
+  }, [resetSignal, stageMode]);
 
   useEffect(() => {
     const engine = getSharedAudioEngine();
@@ -342,39 +372,64 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
                 </button>
               </div>
 
-              {/* Compact Studio Lighting Swatch Switcher */}
-              <div
-                className={`pointer-events-auto hidden items-center gap-1 rounded-full border p-1 backdrop-blur-md sm:inline-flex ${
-                  isDaylightStage
-                    ? 'border-black/15 bg-white/84 text-[#121316]'
-                    : 'border-white/15 bg-[#0a0c12]/80 text-[#f4f2ed]'
-                }`}
-                role="group"
-                aria-label={copy.lightingLabel}
-              >
-                <SunMedium className="mx-1 h-3 w-3 text-[var(--accent-brass)]" />
-                {lightingOptions.map((mood) => {
-                  const active = mood.id === lightingMood;
-                  return (
-                    <button
-                      key={mood.id}
-                      type="button"
-                      data-lighting-mood={mood.id}
-                      title={mood.label}
-                      aria-label={mood.label}
-                      onClick={() => {
-                        onDetentClick(1.08);
-                        onLightingMoodChange(mood.id);
-                      }}
-                      className={`h-4 w-4 rounded-full border transition-transform ${
-                        active
-                          ? 'scale-110 border-[var(--accent-vermilion)] ring-2 ring-[var(--accent-vermilion)]/55'
-                          : 'border-white/35 opacity-75 hover:opacity-100'
-                      }`}
-                      style={{ backgroundColor: mood.dot }}
-                    />
-                  );
-                })}
+              {/* Live FPS Telemetry Pill + Compact Studio Lighting Swatch Switcher */}
+              <div className="pointer-events-auto flex items-center gap-1.5">
+                <span
+                  data-testid="stage-fps-pill"
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-1 font-mono-tech text-[8.5px] font-semibold tracking-[0.08em] backdrop-blur-md sm:px-2.5 sm:text-[9.5px] ${
+                    isDaylightStage
+                      ? 'border-black/15 bg-white/84 text-[#121316]'
+                      : 'border-white/15 bg-[#0a0c12]/80 text-[#f4f2ed]'
+                  }`}
+                  title={locale === 'vi' ? 'Nhịp khung hình 3D trực tiếp' : 'Live 3D frame telemetry'}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      fpsTelemetry.paused || animationPaused
+                        ? 'bg-[var(--accent-brass)]'
+                        : 'bg-[#10b981]'
+                    }`}
+                  />
+                  <span>
+                    {formatFpsTelemetry(
+                      animationPaused ? { fps: 0, frameMs: 0, paused: true } : fpsTelemetry
+                    )}
+                  </span>
+                </span>
+
+                <div
+                  className={`hidden items-center gap-1 rounded-full border p-1 backdrop-blur-md sm:inline-flex ${
+                    isDaylightStage
+                      ? 'border-black/15 bg-white/84 text-[#121316]'
+                      : 'border-white/15 bg-[#0a0c12]/80 text-[#f4f2ed]'
+                  }`}
+                  role="group"
+                  aria-label={copy.lightingLabel}
+                >
+                  <SunMedium className="mx-1 h-3 w-3 text-[var(--accent-brass)]" />
+                  {lightingOptions.map((mood) => {
+                    const active = mood.id === lightingMood;
+                    return (
+                      <button
+                        key={mood.id}
+                        type="button"
+                        data-lighting-mood={mood.id}
+                        title={mood.label}
+                        aria-label={mood.label}
+                        onClick={() => {
+                          onDetentClick(1.08);
+                          onLightingMoodChange(mood.id);
+                        }}
+                        className={`h-4 w-4 rounded-full border transition-transform ${
+                          active
+                            ? 'scale-110 border-[var(--accent-vermilion)] ring-2 ring-[var(--accent-vermilion)]/55'
+                            : 'border-white/35 opacity-75 hover:opacity-100'
+                        }`}
+                        style={{ backgroundColor: mood.dot }}
+                      />
+                    );
+                  })}
+                </div>
               </div>
             </div>
 
@@ -397,8 +452,11 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
                     standId={standId}
                     lightingMood={lightingMood}
                     audioLive={audioLive}
+                    animationPaused={animationPaused}
+                    resetSignal={resetSignal}
                     onToggleAudio={handleToggleAudioPulse}
                     onDetentClick={onDetentClick}
+                    onFpsTelemetry={setFpsTelemetry}
                   />
                 </Suspense>
               </div>
@@ -499,6 +557,9 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
                       theme={theme}
                       interactive
                       cursorHint="drag3d"
+                      animationPaused={animationPaused}
+                      resetSignal={resetSignal}
+                      onFpsTelemetry={setFpsTelemetry}
                     />
                   </Suspense>
                 </div>

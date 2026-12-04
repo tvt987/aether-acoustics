@@ -35,6 +35,7 @@ import type {
   StudioLightingMoodId
 } from '../types/studio';
 import { AetherChamber3D } from './AetherChamber3D';
+import type { FpsTelemetrySample } from '../utils/studioMotion';
 
 interface AetherChamberStageProps {
   locale: Locale;
@@ -43,8 +44,11 @@ interface AetherChamberStageProps {
   standId: StandId;
   lightingMood: StudioLightingMoodId;
   audioLive: boolean;
+  animationPaused?: boolean;
+  resetSignal?: number;
   onToggleAudio: () => void;
   onDetentClick: (pitch?: number) => void;
+  onFpsTelemetry?: (sample: FpsTelemetrySample) => void;
 }
 
 const WALL_LABELS: Record<TreatableWallId, { en: string; vi: string }> = {
@@ -61,8 +65,11 @@ export const AetherChamberStage: React.FC<AetherChamberStageProps> = ({
   standId,
   lightingMood,
   audioLive,
+  animationPaused = false,
+  resetSignal = 0,
   onToggleAudio,
-  onDetentClick
+  onDetentClick,
+  onFpsTelemetry
 }) => {
   const [chamberState, setChamberState] = useState<ChamberSceneState>(() =>
     createBareRoomChamberState()
@@ -203,10 +210,13 @@ export const AetherChamberStage: React.FC<AetherChamberStageProps> = ({
           interactionMode={interactionMode}
           showRays={showRays}
           showHeatmap={showHeatmap}
+          animationPaused={animationPaused}
+          resetSignal={resetSignal}
           onMoveSpeaker={handleMoveSpeaker}
           onMoveListener={handleMoveListener}
           onClickWall={handleClickWall}
           onHoverTargetChange={setHoverTarget}
+          onFpsTelemetry={onFpsTelemetry}
         />
       </div>
 

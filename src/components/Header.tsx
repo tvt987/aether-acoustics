@@ -20,6 +20,8 @@ interface HeaderProps {
   onOpenBag: () => void;
   scrollProgress: number;
   onNavClick: (sectionId: string) => void;
+  shortcutsOpen?: boolean;
+  onToggleShortcuts?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -38,7 +40,9 @@ export const Header: React.FC<HeaderProps> = ({
   bagPulseKey,
   onOpenBag,
   scrollProgress,
-  onNavClick
+  onNavClick,
+  shortcutsOpen = false,
+  onToggleShortcuts
 }) => {
   return (
     <header
@@ -213,6 +217,25 @@ export const Header: React.FC<HeaderProps> = ({
           >
             {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
           </button>
+
+          {/* Studio Keyboard Shortcuts Toggle (?) */}
+          {onToggleShortcuts && (
+            <button
+              type="button"
+              data-testid="btn-shortcuts-toggle"
+              aria-expanded={shortcutsOpen}
+              aria-label={locale === 'vi' ? 'Phím tắt Studio (?)' : 'Studio keyboard shortcuts (?)'}
+              title={locale === 'vi' ? 'Phím tắt (?)' : 'Shortcuts (?)'}
+              onClick={onToggleShortcuts}
+              className={`hidden h-9 w-9 items-center justify-center rounded-full border font-mono-tech text-xs font-bold transition-colors sm:inline-flex cursor-pointer ${
+                shortcutsOpen
+                  ? 'border-[var(--accent-vermilion)] bg-[var(--accent-vermilion)]/15 text-[var(--accent-vermilion)]'
+                  : 'border-hairline text-[var(--text-secondary)] hover:border-hairline-strong hover:text-[var(--text-primary)]'
+              }`}
+            >
+              ?
+            </button>
+          )}
 
           {/* Circular View-Transition Theme Wipe Button */}
           <button

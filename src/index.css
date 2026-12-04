@@ -14,6 +14,7 @@
   --vt-x: 50%;
   --vt-y: 0%;
   --vt-r: 150vmax;
+  --ease-studio: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 html[data-theme="obsidian"] {
@@ -69,6 +70,7 @@ html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   scroll-behavior: auto;
+  overscroll-behavior: contain;
 }
 
 body {
@@ -77,7 +79,19 @@ body {
   background-color: var(--bg-primary);
   color: var(--text-primary);
   overflow-x: hidden;
-  transition: background-color 0.35s ease, color 0.35s ease;
+  overscroll-behavior: contain;
+  transition: background-color 0.35s var(--ease-studio), color 0.35s var(--ease-studio);
+}
+
+button,
+[role="tab"],
+a {
+  transition-timing-function: var(--ease-studio);
+}
+
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: 1px 640px;
 }
 
 ::selection {
@@ -271,5 +285,27 @@ html[data-theme="alabaster"] .studio-grain::before {
     padding: 32px !important;
     box-shadow: none !important;
     border: 1px solid #d4d4d8 !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-aether-marquee {
+    animation: none !important;
+  }
+
+  .animate-bag-pulse {
+    animation: none !important;
+  }
+
+  ::view-transition-new(root) {
+    animation: none !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

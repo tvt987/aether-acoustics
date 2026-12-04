@@ -20,6 +20,14 @@ import type {
   ChamberInteractionModeId,
   StudioLightingMoodId
 } from '../types/studio';
+import {
+  clampFrameDelta,
+  createFpsTelemetrySampler,
+  frameDamping,
+  shouldRunRafLoop,
+  subscribeReducedMotion,
+  type FpsTelemetrySample
+} from '../utils/studioMotion';
 
 interface AetherChamber3DProps {
   chamberState: ChamberSceneState;
@@ -32,10 +40,13 @@ interface AetherChamber3DProps {
   interactionMode: ChamberInteractionModeId;
   showRays: boolean;
   showHeatmap: boolean;
+  animationPaused?: boolean;
+  resetSignal?: number;
   onMoveSpeaker: (side: 'left' | 'right', nextPos: Vec3) => void;
   onMoveListener: (nextPos: Vec3) => void;
   onClickWall: (wall: TreatableWallId) => void;
   onHoverTargetChange?: (target: string | null) => void;
+  onFpsTelemetry?: (sample: FpsTelemetrySample) => void;
   className?: string;
 }
 
@@ -745,10 +756,13 @@ export const AetherChamber3D: React.FC<AetherChamber3DProps> = ({
   interactionMode,
   showRays,
   showHeatmap,
+  animationPaused = false,
+  resetSignal = 0,
   onMoveSpeaker,
   onMoveListener,
   onClickWall,
   onHoverTargetChange,
+  onFpsTelemetry,
   className = ''
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -765,10 +779,13 @@ export const AetherChamber3D: React.FC<AetherChamber3DProps> = ({
     interactionMode,
     showRays,
     showHeatmap,
+    animationPaused,
+    resetSignal,
     onMoveSpeaker,
     onMoveListener,
     onClickWall,
-    onHoverTargetChange
+    onHoverTargetChange,
+    onFpsTelemetry
   });
 
   useEffect(() => {
@@ -783,10 +800,13 @@ export const AetherChamber3D: React.FC<AetherChamber3DProps> = ({
       interactionMode,
       showRays,
       showHeatmap,
+      animationPaused,
+      resetSignal,
       onMoveSpeaker,
       onMoveListener,
       onClickWall,
-      onHoverTargetChange
+      onHoverTargetChange,
+      onFpsTelemetry
     };
   }, [
     chamberState,
@@ -799,10 +819,13 @@ export const AetherChamber3D: React.FC<AetherChamber3DProps> = ({
     interactionMode,
     showRays,
     showHeatmap,
+    animationPaused,
+    resetSignal,
     onMoveSpeaker,
     onMoveListener,
     onClickWall,
-    onHoverTargetChange
+    onHoverTargetChange,
+    onFpsTelemetry
   ]);
 
   useEffect(() => {
@@ -1548,44 +1571,82 @@ export const AetherChamber3D: React.FC<AetherChamber3DProps> = ({
     ro.observe(container);
 
     let isVisible = true;
+    let isDisposed = false;
+    let reducedMotion = false;
+    let rafId = 0;
+    let lastTimestamp = performance.now();
+    let elapsed = 0;
+    let lastHeatmapPaintMs = 0;
+    let pulseClock = 0;
+    let smoothBass = 0;
+    let lastResetSignal = propsRef.current.resetSignal;
+    let lastPausedReported = false;
+    const fpsSampler = createFpsTelemetrySampler(500);
+    let scheduleOrPause = () => {};
+
+    const unsubReduced = subscribeReducedMotion((reduced) => {
+      reducedMotion = reduced;
+    });
+
     const io = new IntersectionObserver(
       (entries) => {
         isVisible = entries[0]?.isIntersecting ?? true;
+        scheduleOrPause();
       },
-      { threshold: 0.02 }
+      { threshold: 0.05 }
     );
     io.observe(container);
 
     // =========================================================================
     // 6) 60FPS REAL-TIME ANIMATION LOOP (Wavefront Pulses + Heatmap + PBR Lerp)
     // =========================================================================
-    let rafId = 0;
-    let lastHeatmapPaintMs = 0;
-    let pulseClock = 0;
-    let smoothBass = 0;
-    const clock = new THREE.Clock();
     const sharedAudio = getSharedAudioEngine();
     const tmpColor = new THREE.Color();
     const tmpPos = new THREE.Vector3();
 
-    const animate = () => {
-      rafId = requestAnimationFrame(animate);
-      if (!isVisible) return;
+    const animate = (nowMs: number) => {
+      rafId = 0;
+      if (isDisposed || !shouldRunRafLoop({ isVisible, isDocumentHidden: document.hidden })) {
+        fpsSampler.reset();
+        propsRef.current.onFpsTelemetry?.({ fps: 0, frameMs: 0, paused: true });
+        return;
+      }
 
-      const dt = Math.min(0.05, clock.getDelta());
-      const elapsed = clock.elapsedTime;
+      const dt = clampFrameDelta(nowMs, lastTimestamp, 0.05);
+      lastTimestamp = nowMs;
       const p = propsRef.current;
       const st = p.chamberState;
       const an = p.analysis;
 
+      if (p.animationPaused) {
+        if (!lastPausedReported) {
+          lastPausedReported = true;
+          fpsSampler.reset();
+          p.onFpsTelemetry?.({ fps: 0, frameMs: 0, paused: true });
+        }
+      } else {
+        if (lastPausedReported) {
+          lastPausedReported = false;
+          fpsSampler.reset();
+        }
+        const sample = fpsSampler.record(nowMs);
+        if (sample) {
+          p.onFpsTelemetry?.(sample);
+        }
+      }
+
+      const animDt = p.animationPaused ? 0 : reducedMotion ? dt * 0.25 : dt;
+      elapsed += animDt;
+
       // Sync Web Audio FFT bass drive for reactive floor standing waves & tweeter excursion
       const band = sharedAudio.getBandTelemetry();
-      smoothBass += ((band.active ? band.bassEnergy : 0) - smoothBass) * (1 - Math.exp(-14 * dt));
+      smoothBass += ((band.active ? band.bassEnergy : 0) - smoothBass) * frameDamping(14, dt);
 
       // Lighting mood & theme adaptation
       const isDaylight = p.lightingMood === 'daylight';
       const isBlueprint = p.lightingMood === 'blueprint';
       const isAmber = p.lightingMood === 'amber';
+      const envLerp = frameDamping(7.5, dt);
 
       renderer.toneMappingExposure = isDaylight ? 1.48 : isAmber ? 1.36 : 1.4;
       wallBaseMat.map = isDaylight ? lightConcreteTex : darkConcreteTex;
@@ -1599,11 +1660,11 @@ export const AetherChamber3D: React.FC<AetherChamber3DProps> = ({
                 ? '#2d2320'
                 : '#2c313e'
         ),
-        0.12
+        envLerp
       );
       floorSlabMat.color.lerp(
         tmpColor.set(isDaylight ? '#cbc5b8' : isBlueprint ? '#0b1b30' : '#181c25'),
-        0.12
+        envLerp
       );
       frontWallWash.color.set(
         isBlueprint ? '#38bdf8' : isAmber ? '#ffab5e' : isDaylight ? '#ffffff' : '#ffe2be'
@@ -1722,7 +1783,7 @@ export const AetherChamber3D: React.FC<AetherChamber3DProps> = ({
           : p.interactionMode === 'treat'
             ? 0.28
             : 0;
-        asm.highlightMat.opacity += (targetOutlineOpacity - asm.highlightMat.opacity) * 0.18;
+        asm.highlightMat.opacity += (targetOutlineOpacity - asm.highlightMat.opacity) * frameDamping(11, dt);
         asm.highlightMat.color.set(isHovered ? '#38bdf8' : '#c8a97e');
       }
 
@@ -1747,7 +1808,7 @@ export const AetherChamber3D: React.FC<AetherChamber3DProps> = ({
 
       // Animate glowing wavefront pulse beads along every traced ray
       if (p.showRays) {
-        pulseClock += dt * (0.48 + smoothBass * 0.72);
+        pulseClock += animDt * (0.48 + smoothBass * 0.72);
         for (const track of pulseTracks) {
           const speedScale = track.order === 0 ? 1.15 : track.order === 1 ? 0.88 : 0.72;
           for (let k = 0; k < track.beads.length; k++) {
@@ -1769,14 +1830,13 @@ export const AetherChamber3D: React.FC<AetherChamber3DProps> = ({
           }
         }
         for (const br of bounceRings) {
-          const pulse = 1 + 0.24 * Math.sin(elapsed * 4.5 + br.phaseOffset);
+          const pulse = 1 + (reducedMotion ? 0.05 : 0.24) * Math.sin(elapsed * 4.5 + br.phaseOffset);
           br.mesh.scale.setScalar(br.baseScale * pulse);
         }
       }
 
       // Update Standing-Wave Floor Pressure Heatmap CanvasTexture (~15fps smooth breathing, ultra-lean GPU uploads)
       heatmapPlane.visible = p.showHeatmap;
-      const nowMs = performance.now();
       if (p.showHeatmap && nowMs - lastHeatmapPaintMs > 68) {
         lastHeatmapPaintMs = nowMs;
         paintStandingWaveFloorCanvas(
@@ -1790,7 +1850,11 @@ export const AetherChamber3D: React.FC<AetherChamber3DProps> = ({
       }
 
       // Camera View Presets & Smooth Damping
-      if (camState.lastView !== p.cameraView) {
+      const resetTriggered = p.resetSignal !== lastResetSignal;
+      if (resetTriggered) {
+        lastResetSignal = p.resetSignal;
+      }
+      if (camState.lastView !== p.cameraView || resetTriggered) {
         camState.lastView = p.cameraView;
         camState.userOrbited = false;
         if (p.cameraView === 'overview') {
@@ -1822,9 +1886,9 @@ export const AetherChamber3D: React.FC<AetherChamber3DProps> = ({
         const focusY = p.cameraView === 'top' ? 0.0 : 0.58;
         const focusZ = p.cameraView === 'top' ? 0.0 : -0.22;
         const r = camState.orbitRadius * portraitPullback;
-        // Subtle gallery breathing sway in overview mode when idle
+        // Subtle gallery breathing sway in overview mode when idle (calmed under reduced-motion or pause)
         const idleTheta =
-          !camState.userOrbited && p.cameraView === 'overview'
+          !camState.userOrbited && p.cameraView === 'overview' && !reducedMotion && !p.animationPaused
             ? camState.orbitTheta + Math.sin(elapsed * 0.28) * 0.08
             : camState.orbitTheta;
         camState.targetPos.set(
@@ -1835,19 +1899,52 @@ export const AetherChamber3D: React.FC<AetherChamber3DProps> = ({
         camState.targetLookAt.set(0, focusY, focusZ);
       }
 
-      const camDamp = 1 - Math.exp(-7.2 * dt);
+      const camDamp = frameDamping(7.2, dt);
       camState.pos.lerp(camState.targetPos, camDamp);
       camState.lookAt.lerp(camState.targetLookAt, camDamp);
       camera.position.copy(camState.pos);
       camera.lookAt(camState.lookAt);
 
       renderer.render(scene, camera);
+
+      if (!isDisposed && shouldRunRafLoop({ isVisible, isDocumentHidden: document.hidden })) {
+        rafId = requestAnimationFrame(animate);
+      }
     };
 
-    rafId = requestAnimationFrame(animate);
+    scheduleOrPause = () => {
+      if (isDisposed) return;
+      if (shouldRunRafLoop({ isVisible, isDocumentHidden: document.hidden })) {
+        if (rafId === 0) {
+          lastTimestamp = performance.now();
+          fpsSampler.reset();
+          lastPausedReported = false;
+          rafId = requestAnimationFrame(animate);
+        }
+      } else {
+        if (rafId !== 0) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        fpsSampler.reset();
+        propsRef.current.onFpsTelemetry?.({ fps: 0, frameMs: 0, paused: true });
+      }
+    };
+
+    const onVisibilityChange = () => {
+      scheduleOrPause();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    scheduleOrPause();
 
     return () => {
-      cancelAnimationFrame(rafId);
+      isDisposed = true;
+      if (rafId !== 0) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      unsubReduced();
       ro.disconnect();
       io.disconnect();
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);

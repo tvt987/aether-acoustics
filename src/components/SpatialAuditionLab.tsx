@@ -1,5 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  clampFrameDelta,
+  shouldRunRafLoop,
+  subscribeReducedMotion
+} from '../utils/studioMotion';
+import {
   Activity,
   AudioWaveform,
   BarChart3,
@@ -190,19 +195,23 @@ export const SpatialAuditionLab: React.FC<SpatialAuditionLabProps> = ({
     let rafId = 0;
     let t = 0;
     let lastUiTick = 0;
-
+    let lastTime = performance.now();
     let isVisible = true;
-    const io = new IntersectionObserver(
-      (entries) => {
-        isVisible = entries[0]?.isIntersecting ?? true;
-      },
-      { threshold: 0.05 }
-    );
-    io.observe(canvas);
+    let isDisposed = false;
+    let reducedMotion = false;
+
+    const unsubReduced = subscribeReducedMotion((reduced) => {
+      reducedMotion = reduced;
+    });
 
     const draw = (now: number) => {
-      rafId = requestAnimationFrame(draw);
-      if (!isVisible) return;
+      rafId = 0;
+      if (isDisposed || !shouldRunRafLoop({ isVisible, isDocumentHidden: document.hidden })) {
+        return;
+      }
+
+      const dt = clampFrameDelta(now, lastTime, 0.05);
+      lastTime = now;
 
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const rect = canvas.getBoundingClientRect();
@@ -218,7 +227,7 @@ export const SpatialAuditionLab: React.FC<SpatialAuditionLabProps> = ({
       ctx.scale(dpr, dpr);
       ctx.clearRect(0, 0, width, height);
 
-      t += 0.02;
+      t += dt * (reducedMotion ? 0.35 : 1.2);
       const telemetry = engine.getTelemetry(freqData, waveData);
 
       if (now - lastUiTick > 140) {
@@ -434,12 +443,51 @@ export const SpatialAuditionLab: React.FC<SpatialAuditionLabProps> = ({
       }
 
       ctx.restore();
+
+      if (!isDisposed && shouldRunRafLoop({ isVisible, isDocumentHidden: document.hidden })) {
+        rafId = requestAnimationFrame(draw);
+      }
     };
 
-    rafId = requestAnimationFrame(draw);
+    const syncLoop = () => {
+      if (isDisposed) return;
+      if (shouldRunRafLoop({ isVisible, isDocumentHidden: document.hidden })) {
+        if (rafId === 0) {
+          lastTime = performance.now();
+          rafId = requestAnimationFrame(draw);
+        }
+      } else if (rafId !== 0) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const io =
+      typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            (entries) => {
+              isVisible = entries[0]?.isIntersecting ?? true;
+              syncLoop();
+            },
+            { threshold: 0.05 }
+          )
+        : null;
+    io?.observe(canvas);
+
+    const onVisibilityChange = () => {
+      syncLoop();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    syncLoop();
+
     return () => {
-      cancelAnimationFrame(rafId);
-      io.disconnect();
+      isDisposed = true;
+      if (rafId !== 0) {
+        cancelAnimationFrame(rafId);
+      }
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      io?.disconnect();
+      unsubReduced();
     };
   }, []);
 

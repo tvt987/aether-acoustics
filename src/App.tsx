@@ -51,7 +51,8 @@ import {
   type CurrencyCode
 } from './engines/commerce';
 import type { OrderCertificate } from './engines/checkout';
-import type { StudioLightingMoodId } from './types/studio';
+import type { HeroStageModeId, StudioLightingMoodId } from './types/studio';
+import { getPrefersReducedMotion, resolveStudioShortcutAction } from './utils/studioMotion';
 import { Header } from './components/Header';
 import { HeroConfigurator } from './components/HeroConfigurator';
 import { CraftMarquee } from './components/CraftMarquee';
@@ -143,6 +144,13 @@ export function App() {
   }>({ product: null, finish: 'obsidian' });
 
   const [scrollProgress, setScrollProgress] = useState(0);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [animationPaused, setAnimationPaused] = useState(false);
+  const [resetCameraSeq, setResetCameraSeq] = useState(0);
+  const [stageModeCommand, setStageModeCommand] = useState<{ seq: number; mode: HeroStageModeId }>({
+    seq: 0,
+    mode: 'chamber'
+  });
   const lenisRef = useRef<Lenis | null>(null);
 
   const copy = COPY[locale];
@@ -162,8 +170,23 @@ export function App() {
     }
   }, [theme]);
 
-  // Sync Lenis smooth inertial scrolling with GSAP ScrollTrigger
+  // Sync Lenis smooth inertial scrolling with GSAP ScrollTrigger (respects prefers-reduced-motion)
   useEffect(() => {
+    const onNativeScroll = () => {
+      const maxScroll = Math.max(
+        1,
+        document.documentElement.scrollHeight - window.innerHeight
+      );
+      setScrollProgress(Math.min(1, Math.max(0, window.scrollY / maxScroll)));
+    };
+    window.addEventListener('scroll', onNativeScroll, { passive: true });
+
+    if (getPrefersReducedMotion()) {
+      return () => {
+        window.removeEventListener('scroll', onNativeScroll);
+      };
+    }
+
     const lenis = new Lenis({
       duration: 1.12,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
@@ -174,27 +197,15 @@ export function App() {
 
     lenis.on('scroll', () => {
       ScrollTrigger.update();
-      const maxScroll = Math.max(
-        1,
-        document.documentElement.scrollHeight - window.innerHeight
-      );
-      setScrollProgress(Math.min(1, Math.max(0, window.scrollY / maxScroll)));
+      onNativeScroll();
     });
 
     const rafCb = (time: number) => {
+      if (document.hidden) return;
       lenis.raf(time * 1000);
     };
     gsap.ticker.add(rafCb);
     gsap.ticker.lagSmoothing(0);
-
-    const onNativeScroll = () => {
-      const maxScroll = Math.max(
-        1,
-        document.documentElement.scrollHeight - window.innerHeight
-      );
-      setScrollProgress(Math.min(1, Math.max(0, window.scrollY / maxScroll)));
-    };
-    window.addEventListener('scroll', onNativeScroll, { passive: true });
 
     return () => {
       gsap.ticker.remove(rafCb);
@@ -274,11 +285,50 @@ export function App() {
       if (lenisRef.current) {
         lenisRef.current.scrollTo(target, { offset: -64 });
       } else {
-        target.scrollIntoView({ behavior: 'smooth' });
+        target.scrollIntoView({ behavior: getPrefersReducedMotion() ? 'auto' : 'smooth' });
       }
     },
     [handleDetentClick]
   );
+
+  // VIP Pro Studio Keyboard Shortcuts (1-3 3D stage views, 4-6 acoustics labs, Space play/pause, R reset cam, L EN/VI, ? legend)
+  useEffect(() => {
+    const heroModes: HeroStageModeId[] = ['chamber', 'sculpture', 'exploded'];
+    const labSections = ['room-acoustics', 'audition', 'collection'];
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      const action = resolveStudioShortcutAction(event, {
+        viewCount: 6,
+        shortcutsOpen
+      });
+      if (!action) return;
+
+      if (action.type === 'select-view') {
+        if (action.index < heroModes.length) {
+          setStageModeCommand((prev) => ({ seq: prev.seq + 1, mode: heroModes[action.index] }));
+          handleNavClick('studio');
+        } else {
+          const sec = labSections[action.index - heroModes.length];
+          if (sec) handleNavClick(sec);
+        }
+      } else if (action.type === 'toggle-play') {
+        event.preventDefault();
+        setAnimationPaused((prev) => !prev);
+      } else if (action.type === 'reset-view') {
+        setResetCameraSeq((prev) => prev + 1);
+      } else if (action.type === 'toggle-lang') {
+        setLocale((prev) => (prev === 'en' ? 'vi' : 'en'));
+      } else if (action.type === 'toggle-shortcuts') {
+        event.preventDefault();
+        setShortcutsOpen((prev) => !prev);
+      } else if (action.type === 'close-shortcuts') {
+        setShortcutsOpen(false);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleNavClick, shortcutsOpen]);
 
   const handleAddToBag = useCallback((item: Omit<CartItem, 'quantity'>) => {
     dispatchCart({ type: 'ADD_ITEM', item });
@@ -370,6 +420,8 @@ export function App() {
         }}
         scrollProgress={scrollProgress}
         onNavClick={handleNavClick}
+        shortcutsOpen={shortcutsOpen}
+        onToggleShortcuts={() => setShortcutsOpen((prev) => !prev)}
       />
 
       <main>
@@ -396,10 +448,14 @@ export function App() {
           }}
           onExportSpecSheet={() => handleExportSpecSheet(null)}
           onDetentClick={handleDetentClick}
+          stageModeCommand={stageModeCommand}
+          animationPaused={animationPaused}
+          resetSignal={resetCameraSeq}
         />
 
         <CraftMarquee items={copy.marquee} />
 
+        <div className="cv-auto">
         <Suspense fallback={<SectionSkeleton label="LOADING ACOUSTIC ANATOMY" />}>
           <AcousticAnatomy
             copy={copy.anatomy}
@@ -475,9 +531,65 @@ export function App() {
             onDetentClick={handleDetentClick}
           />
         </Suspense>
+        </div>
       </main>
 
       <Footer copy={copy.footer} />
+
+      {/* VIP Pro Acoustic Studio Keyboard Shortcut Legend Pill */}
+      {shortcutsOpen && (
+        <div
+          role="dialog"
+          aria-label={locale === 'vi' ? 'Phím tắt Studio' : 'Studio Keyboard Shortcuts'}
+          data-testid="studio-shortcut-legend"
+          className="fixed right-4 bottom-4 z-50 w-[min(320px,calc(100vw-2rem))] rounded-2xl border border-hairline-strong bg-[var(--bg-elevated)]/95 p-4 text-[var(--text-primary)] shadow-2xl backdrop-blur-xl"
+        >
+          <div className="mb-2.5 flex items-center justify-between border-b border-hairline pb-1.5">
+            <span className="font-mono-tech text-[10px] font-bold tracking-[0.18em] text-[var(--accent-vermilion)] uppercase">
+              {locale === 'vi' ? 'PHÍM TẮT STUDIO' : 'STUDIO SHORTCUTS'}
+            </span>
+            <button
+              type="button"
+              onClick={() => setShortcutsOpen(false)}
+              className="rounded-full px-1.5 py-0.5 font-mono-tech text-[10px] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+            >
+              ESC
+            </button>
+          </div>
+          <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 font-mono-tech text-[11px]">
+            <div className="flex items-center justify-between gap-2">
+              <dt className="text-[var(--text-muted)]">{locale === 'vi' ? 'Góc nhìn / Lab' : 'Views / Labs'}</dt>
+              <dd className="rounded-md border border-hairline-strong bg-[var(--bg-secondary)] px-1.5 py-0.5 text-[10px] font-semibold">
+                1-6
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <dt className="text-[var(--text-muted)]">{locale === 'vi' ? 'Chạy/Dừng' : 'Play/Pause'}</dt>
+              <dd className="rounded-md border border-hairline-strong bg-[var(--bg-secondary)] px-1.5 py-0.5 text-[10px] font-semibold">
+                Space
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <dt className="text-[var(--text-muted)]">{locale === 'vi' ? 'Đặt lại cam' : 'Reset Cam'}</dt>
+              <dd className="rounded-md border border-hairline-strong bg-[var(--bg-secondary)] px-1.5 py-0.5 text-[10px] font-semibold">
+                R
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <dt className="text-[var(--text-muted)]">{locale === 'vi' ? 'Ngôn ngữ' : 'Language'}</dt>
+              <dd className="rounded-md border border-hairline-strong bg-[var(--bg-secondary)] px-1.5 py-0.5 text-[10px] font-semibold">
+                L
+              </dd>
+            </div>
+            <div className="col-span-2 flex items-center justify-between gap-2 border-t border-hairline pt-1.5">
+              <dt className="text-[var(--text-muted)]">{locale === 'vi' ? 'Ẩn/Hiện bảng phím tắt' : 'Toggle shortcuts'}</dt>
+              <dd className="rounded-md border border-hairline-strong bg-[var(--bg-secondary)] px-1.5 py-0.5 text-[10px] font-semibold">
+                ?
+              </dd>
+            </div>
+          </dl>
+        </div>
+      )}
 
       {/* Lazy-Mounted Product Detail Quick-View Drawer */}
       {quickViewState.product !== null && (

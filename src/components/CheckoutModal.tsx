@@ -563,6 +563,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                             src={vietQrPayload.qrImageUrl}
                             alt={`MBBank VietQR ${vietQrPayload.bankBin} ${vietQrPayload.accountNumber} ${vietQrPayload.accountHolder}`}
                             loading="eager"
+                            decoding="async"
                             referrerPolicy="no-referrer"
                             onError={() => setQrImgFailed(true)}
                             className="h-auto w-full rounded-xl object-contain"

@@ -4,6 +4,14 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { FINISH_OPTIONS, type FinishId, type StandId } from '../data/catalog';
 import { getSharedAudioEngine } from '../engines/audioEngine';
 import type { CameraPresetId, StudioLightingMoodId } from '../types/studio';
+import {
+  clampFrameDelta,
+  createFpsTelemetrySampler,
+  frameDamping,
+  shouldRunRafLoop,
+  subscribeReducedMotion,
+  type FpsTelemetrySample
+} from '../utils/studioMotion';
 
 export type { CameraPresetId, StudioLightingMoodId };
 
@@ -20,6 +28,9 @@ interface AetherStage3DProps {
   className?: string;
   activeLayerIndex?: number; // optional highlight 0..4 during anatomy scroll
   cursorHint?: string;
+  animationPaused?: boolean;
+  resetSignal?: number;
+  onFpsTelemetry?: (sample: FpsTelemetrySample) => void;
 }
 
 const CAMERA_PRESETS: Record<
@@ -383,7 +394,10 @@ export const AetherStage3D: React.FC<AetherStage3DProps> = ({
   interactive = true,
   className = '',
   activeLayerIndex,
-  cursorHint = 'drag3d'
+  cursorHint = 'drag3d',
+  animationPaused = false,
+  resetSignal = 0,
+  onFpsTelemetry
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [webglUnavailable, setWebglUnavailable] = useState(false);
@@ -398,7 +412,10 @@ export const AetherStage3D: React.FC<AetherStage3DProps> = ({
     lightingMood,
     engravingText,
     theme,
-    activeLayerIndex
+    activeLayerIndex,
+    animationPaused,
+    resetSignal,
+    onFpsTelemetry
   });
 
   useEffect(() => {
@@ -411,7 +428,10 @@ export const AetherStage3D: React.FC<AetherStage3DProps> = ({
       lightingMood,
       engravingText,
       theme,
-      activeLayerIndex
+      activeLayerIndex,
+      animationPaused,
+      resetSignal,
+      onFpsTelemetry
     };
   }, [
     finishId,
@@ -422,7 +442,10 @@ export const AetherStage3D: React.FC<AetherStage3DProps> = ({
     lightingMood,
     engravingText,
     theme,
-    activeLayerIndex
+    activeLayerIndex,
+    animationPaused,
+    resetSignal,
+    onFpsTelemetry
   ]);
 
   useEffect(() => {
@@ -1014,28 +1037,63 @@ export const AetherStage3D: React.FC<AetherStage3DProps> = ({
     });
     ro.observe(container);
 
-    let isVisible = false;
-    let renderedInitialFrame = false;
+    let isVisible = true;
+    let isDisposed = false;
+    let reducedMotion = false;
+    let rafId = 0;
+    let lastTimestamp = performance.now();
+    let elapsed = 0;
+    let lastResetSignal = stateRef.current.resetSignal;
+    let lastPausedReported = false;
+    const fpsSampler = createFpsTelemetrySampler(500);
+    let scheduleOrPause = () => {};
+
+    const unsubReduced = subscribeReducedMotion((reduced) => {
+      reducedMotion = reduced;
+    });
+
     const io = new IntersectionObserver(
       (entries) => {
-        isVisible = entries[0]?.isIntersecting ?? false;
+        isVisible = entries[0]?.isIntersecting ?? true;
+        scheduleOrPause();
       },
-      { threshold: 0.02 }
+      { threshold: 0.05 }
     );
     io.observe(container);
 
-    let rafId = 0;
-    const clock = new THREE.Clock();
     const sharedAudio = getSharedAudioEngine();
 
-    const animate = () => {
-      rafId = requestAnimationFrame(animate);
-      if (!isVisible && renderedInitialFrame) return;
-      renderedInitialFrame = true;
+    const animate = (nowMs: number) => {
+      rafId = 0;
+      if (isDisposed || !shouldRunRafLoop({ isVisible, isDocumentHidden: document.hidden })) {
+        fpsSampler.reset();
+        stateRef.current.onFpsTelemetry?.({ fps: 0, frameMs: 0, paused: true });
+        return;
+      }
 
-      const dt = Math.min(0.05, clock.getDelta());
-      const elapsed = clock.elapsedTime;
+      const dt = clampFrameDelta(nowMs, lastTimestamp, 0.05);
+      lastTimestamp = nowMs;
       const st = stateRef.current;
+
+      if (st.animationPaused) {
+        if (!lastPausedReported) {
+          lastPausedReported = true;
+          fpsSampler.reset();
+          st.onFpsTelemetry?.({ fps: 0, frameMs: 0, paused: true });
+        }
+      } else {
+        if (lastPausedReported) {
+          lastPausedReported = false;
+          fpsSampler.reset();
+        }
+        const sample = fpsSampler.record(nowMs);
+        if (sample) {
+          st.onFpsTelemetry?.(sample);
+        }
+      }
+
+      const animDt = st.animationPaused ? 0 : reducedMotion ? dt * 0.25 : dt;
+      elapsed += animDt;
 
       // Redraw dynamic Laser Spec-Plate CanvasTexture whenever engraving or finish changes
       if (lastPaintedEngraving !== st.engravingText || lastPaintedFinish !== st.finishId) {
@@ -1045,8 +1103,12 @@ export const AetherStage3D: React.FC<AetherStage3DProps> = ({
         specPlateTex.needsUpdate = true;
       }
 
-      // Apply new camera preset cleanly when prop changes
-      if (orbit.lastPreset !== st.cameraPreset) {
+      // Apply new camera preset cleanly when prop changes or reset requested
+      const resetTriggered = st.resetSignal !== lastResetSignal;
+      if (resetTriggered) {
+        lastResetSignal = st.resetSignal;
+      }
+      if (orbit.lastPreset !== st.cameraPreset || resetTriggered) {
         orbit.lastPreset = st.cameraPreset;
         const p = CAMERA_PRESETS[st.cameraPreset];
         orbit.targetTheta = p.theta;
@@ -1057,14 +1119,14 @@ export const AetherStage3D: React.FC<AetherStage3DProps> = ({
         orbit.userHasDragged = false;
       }
 
-      // Gentle front-hemisphere showcase sweep when not manually orbited (keeps Laser Spec-Plate framed!)
-      if (!orbit.dragging && !orbit.userHasDragged) {
+      // Gentle front-hemisphere showcase sweep when not manually orbited (calmed under reduced-motion or pause)
+      if (!orbit.dragging && !orbit.userHasDragged && !reducedMotion && !st.animationPaused) {
         orbit.targetTheta = orbit.basePresetTheta + Math.sin(elapsed * 0.36) * 0.28;
-      } else if (!orbit.dragging && orbit.userHasDragged) {
-        orbit.targetTheta += dt * 0.06;
+      } else if (!orbit.dragging && orbit.userHasDragged && !reducedMotion && !st.animationPaused) {
+        orbit.targetTheta += animDt * 0.06;
       }
 
-      const damp = 1 - Math.exp(-6.5 * dt);
+      const damp = frameDamping(6.5, dt);
       orbit.theta += (orbit.targetTheta - orbit.theta) * damp;
       orbit.phi += (orbit.targetPhi - orbit.phi) * damp;
       orbit.radius += (orbit.targetRadius - orbit.radius) * damp;
@@ -1170,7 +1232,7 @@ export const AetherStage3D: React.FC<AetherStage3DProps> = ({
       lensRing.scale.setScalar(1 + smoothMid * 0.06 + (bandTelemetry.active ? 0 : idleBreath * 0.015));
 
       // Concentric translucent acoustic wave rings expanding outward around monolith
-      rippleClock += dt * (bandTelemetry.active ? 0.55 + smoothBass * 1.15 : 0.24);
+      rippleClock += animDt * (bandTelemetry.active ? 0.55 + smoothBass * 1.15 : 0.24);
       targetRippleColor.set(rig.rippleColor);
 
       for (const ring of rippleRings) {
@@ -1241,12 +1303,46 @@ export const AetherStage3D: React.FC<AetherStage3DProps> = ({
       camera.lookAt(0, orbit.targetY, 0);
 
       renderer.render(scene, camera);
+
+      if (!isDisposed && shouldRunRafLoop({ isVisible, isDocumentHidden: document.hidden })) {
+        rafId = requestAnimationFrame(animate);
+      }
     };
 
-    rafId = requestAnimationFrame(animate);
+    scheduleOrPause = () => {
+      if (isDisposed) return;
+      if (shouldRunRafLoop({ isVisible, isDocumentHidden: document.hidden })) {
+        if (rafId === 0) {
+          lastTimestamp = performance.now();
+          fpsSampler.reset();
+          lastPausedReported = false;
+          rafId = requestAnimationFrame(animate);
+        }
+      } else {
+        if (rafId !== 0) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        fpsSampler.reset();
+        stateRef.current.onFpsTelemetry?.({ fps: 0, frameMs: 0, paused: true });
+      }
+    };
+
+    const onVisibilityChange = () => {
+      scheduleOrPause();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    renderer.render(scene, camera);
+    scheduleOrPause();
 
     return () => {
-      cancelAnimationFrame(rafId);
+      isDisposed = true;
+      if (rafId !== 0) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      unsubReduced();
       ro.disconnect();
       io.disconnect();
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
