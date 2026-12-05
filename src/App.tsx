@@ -141,7 +141,7 @@ export function App() {
         if (settleTimer) window.clearTimeout(settleTimer);
         settleTimer = window.setTimeout(() => {
           startTransition(() => setWorkbenchMounted(true));
-        }, 150);
+        }, 280);
       }
       if (!progressTimer) {
         progressTimer = window.setTimeout(() => {
@@ -177,7 +177,7 @@ export function App() {
           io.disconnect();
           timer = window.setTimeout(() => {
             startTransition(() => setWorkbenchMounted(true));
-          }, 120);
+          }, 260);
         }
       },
       { rootMargin: '0px' }
