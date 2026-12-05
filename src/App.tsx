@@ -1,6 +1,7 @@
 import React, {
   Suspense,
   lazy,
+  startTransition,
   useCallback,
   useEffect,
   useMemo,
@@ -123,39 +124,69 @@ export function App() {
     }
   }, [theme]);
 
-  // Pure native CSS scroll telemetry + deferred workbench activation (0 Lenis scroll-hijack!)
+  // Pure native CSS scroll telemetry + Wave 14 Anti-Lag idle prefetch & post-scroll settle mount (0 120Hz setState!)
   useEffect(() => {
+    let settleTimer = 0;
+    let progressTimer = 0;
+    const prefetchTimer = window.setTimeout(() => {
+      const ric = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+      const run = () => { void import('./components/WorkbenchDeep').catch(() => {}); };
+      if (ric) ric(run, { timeout: 2400 });
+      else run();
+    }, 1800);
+
     const onNativeScroll = (): void => {
       const y = window.scrollY;
-      if (y > 8) {
-        setWorkbenchMounted(true);
+      if (y > 24) {
+        if (settleTimer) window.clearTimeout(settleTimer);
+        settleTimer = window.setTimeout(() => {
+          startTransition(() => setWorkbenchMounted(true));
+        }, 150);
       }
-      const maxScroll = Math.max(
-        1,
-        document.documentElement.scrollHeight - window.innerHeight
-      );
-      setScrollProgress(Math.min(1, Math.max(0, y / maxScroll)));
+      if (!progressTimer) {
+        progressTimer = window.setTimeout(() => {
+          progressTimer = 0;
+          const curY = window.scrollY;
+          const maxScroll = Math.max(
+            1,
+            document.documentElement.scrollHeight - window.innerHeight
+          );
+          const next = Math.round(Math.min(1, Math.max(0, curY / maxScroll)) * 50) / 50;
+          startTransition(() => setScrollProgress((prev) => (prev === next ? prev : next)));
+        }, 160);
+      }
     };
     window.addEventListener('scroll', onNativeScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onNativeScroll);
+    return () => {
+      window.clearTimeout(prefetchTimer);
+      if (settleTimer) window.clearTimeout(settleTimer);
+      if (progressTimer) window.clearTimeout(progressTimer);
+      window.removeEventListener('scroll', onNativeScroll);
+    };
   }, []);
 
-  // Mount deferred workbench-deep chunk when sentinel enters viewport
+  // Mount deferred workbench-deep chunk when sentinel enters viewport (post-scroll settle + startTransition)
   useEffect(() => {
     if (workbenchMounted || typeof IntersectionObserver === 'undefined') return;
     const el = sentinelRef.current;
     if (!el) return;
+    let timer = 0;
     const io = new IntersectionObserver(
       (entries) => {
         if (entries[0]?.isIntersecting) {
-          setWorkbenchMounted(true);
           io.disconnect();
+          timer = window.setTimeout(() => {
+            startTransition(() => setWorkbenchMounted(true));
+          }, 120);
         }
       },
       { rootMargin: '0px' }
     );
     io.observe(el);
-    return () => io.disconnect();
+    return () => {
+      if (timer) window.clearTimeout(timer);
+      io.disconnect();
+    };
   }, [workbenchMounted]);
 
   // Complete deferred section navigation once WorkbenchDeep mounts

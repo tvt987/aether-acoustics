@@ -643,34 +643,106 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
       heroLineOfSightClear = heroLineOfSightRatio >= 0.6;
     };
 
-    // WebGL2 Non-Blocking Fence Sync (Rule 9)
+    // WebGL2 Non-Blocking Fence Sync + Off-Screen IO Pause + Scroll-Burst Yield (Wave 14 Anti-Lag)
     let pendingFence: WebGLSync | null = null;
+    let fenceIssuedAt = 0;
     let rafId = 0;
+    let timeoutId = 0;
+    let disposed = false;
+    let isInView = true;
+    let scrollingUntil = 0;
     let prevNow = performance.now();
     const startTime = prevNow;
     const sharedAudio = getSharedAudioEngine();
 
-    const onVisibilityChange = (): void => {
-      perfGuard.setPaused(document.hidden);
+    const onScrollBurst = (): void => {
+      scrollingUntil = performance.now() + 120;
     };
+    window.addEventListener('wheel', onScrollBurst, { passive: true });
+    window.addEventListener('scroll', onScrollBurst, { passive: true });
+
+    const scheduleNext = (warmedUp: boolean): void => {
+      if (disposed || document.hidden || !isInView) {
+        rafId = 0;
+        return;
+      }
+      if (isSoftware && warmedUp) {
+        timeoutId = window.setTimeout(() => {
+          timeoutId = 0;
+          if (!disposed && !document.hidden && isInView) {
+            rafId = window.requestAnimationFrame(tick);
+          }
+        }, 125);
+      } else {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const syncLoop = (): void => {
+      if (disposed) return;
+      const active = !document.hidden && isInView;
+      perfGuard.setPaused(!active);
+      if (active) {
+        if (!rafId && !timeoutId) {
+          prevNow = performance.now();
+          rafId = window.requestAnimationFrame(tick);
+        }
+      } else {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        if (timeoutId) {
+          window.clearTimeout(timeoutId);
+          timeoutId = 0;
+        }
+      }
+    };
+
+    const onVisibilityChange = (): void => syncLoop();
     document.addEventListener('visibilitychange', onVisibilityChange);
 
+    const visibilityObserver =
+      typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            (entries) => {
+              isInView = entries.some((e) => e.isIntersecting);
+              syncLoop();
+            },
+            { threshold: 0.05 }
+          )
+        : null;
+    visibilityObserver?.observe(container);
+
     const tick = (now: number): void => {
-      rafId = window.requestAnimationFrame(tick);
-      if (document.hidden) return;
+      rafId = 0;
+      if (disposed || document.hidden || !isInView) return;
+
+      const curSnap = perfGuard.getSnapshot();
+      const warmedUp = curSnap.sampleCount >= 2;
+
+      // Yield 100% GPU compositor bandwidth during active mouse-wheel scroll bursts
+      if (warmedUp && now < scrollingUntil) {
+        prevNow = now;
+        scheduleNext(true);
+        return;
+      }
 
       if (!pillBound && fpsPillTargetRef?.current) {
         perfGuard.bindElement(fpsPillTargetRef.current);
         pillBound = true;
       }
 
-      // Poll previous GPU fence non-blockingly (timeout = 0)
+      // Non-blocking GPU fence guard: actually skip rendering while GPU is busy (w/ 160ms wall-clock expiry)
       if (isWebGL2 && pendingFence) {
         const status = gl.clientWaitSync(pendingFence, 0, 0);
-        if (status === gl.ALREADY_SIGNALED || status === gl.CONDITION_SATISFIED) {
-          gl.deleteSync(pendingFence);
-          pendingFence = null;
+        const expired = now - fenceIssuedAt > 160;
+        if (status === gl.TIMEOUT_EXPIRED && !expired) {
+          scheduleNext(warmedUp);
+          return;
         }
+        gl.deleteSync(pendingFence);
+        pendingFence = null;
       }
 
       perfGuard.beginFrame(performance.now());
@@ -819,6 +891,7 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
 
       if (isWebGL2 && !pendingFence) {
         pendingFence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        fenceIssuedAt = now;
       }
 
       const recorded = perfGuard.endFrame(performance.now());
@@ -853,6 +926,8 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
           lightingMood: desiredMood
         };
       }
+
+      scheduleNext(snap.sampleCount >= 2);
     };
 
     // Pre-compile all WebGL2 shaders & bake initial shadow map synchronously before rAF telemetry starts
@@ -867,7 +942,12 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
     rafId = window.requestAnimationFrame(tick);
 
     return () => {
-      window.cancelAnimationFrame(rafId);
+      disposed = true;
+      if (rafId) window.cancelAnimationFrame(rafId);
+      if (timeoutId) window.clearTimeout(timeoutId);
+      visibilityObserver?.disconnect();
+      window.removeEventListener('wheel', onScrollBurst);
+      window.removeEventListener('scroll', onScrollBurst);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       resizeObserver.disconnect();
       canvas.removeEventListener('pointerdown', onPointerDown);
