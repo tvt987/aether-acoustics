@@ -405,7 +405,7 @@ export function App() {
         {workbenchMounted ? (
           <Suspense
             fallback={
-              <div className="border-b border-hairline py-20 text-center font-mono-tech text-xs tracking-widest text-[var(--text-muted)] uppercase">
+              <div className="min-h-[1480px] border-b border-hairline py-20 text-center font-mono-tech text-xs tracking-widest text-[var(--text-muted)] uppercase">
                 {locale === 'vi'
                   ? 'Đang mở Tổ Hợp Đo Kiểm Âm Học...'
                   : 'Loading Acoustic Engineering Workbench...'}

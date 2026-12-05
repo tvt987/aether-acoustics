@@ -216,9 +216,9 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
     container.replaceChildren(canvas);
 
     const perfGuard = new ClientPerfTelemetryGuard({
-      skipFirstN: 6,
+      skipFirstN: 5,
       windowSize: 16,
-      domUpdateStride: 4,
+      domUpdateStride: 2,
       tierLabel: isSoftware ? 'SW' : 'GPU'
     });
     if (fpsPillTargetRef?.current) {
@@ -673,7 +673,7 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
         }
       }
 
-      perfGuard.beginFrame(now);
+      perfGuard.beginFrame(performance.now());
 
       const rawDt = Math.min(0.25, Math.max(0.001, (now - prevNow) / 1000));
       prevNow = now;

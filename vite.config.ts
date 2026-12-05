@@ -8,6 +8,7 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: false,
+    chunkSizeWarningLimit: 700,
     modulePreload: {
       resolveDependencies(_filename, deps) {
         return deps.filter((dep) => !dep.includes('workbench-deep'));
