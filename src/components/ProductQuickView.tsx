@@ -100,19 +100,18 @@ export const ProductQuickView: React.FC<ProductQuickViewProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex justify-end bg-black/65 backdrop-blur-sm"
+      className="fixed inset-0 z-[70] flex justify-end bg-black/75"
       role="dialog"
       aria-modal="true"
       aria-label={`${product.name} Quick View`}
       onClick={onClose}
     >
       <div
-        data-lenis-prevent
         onClick={(e) => e.stopPropagation()}
-        className="surface-primary relative flex h-full w-full max-w-xl flex-col overflow-y-auto border-l border-hairline shadow-2xl"
+        className="scroll-contain surface-primary relative flex h-full w-full max-w-xl flex-col overflow-y-auto border-l border-hairline shadow-2xl"
       >
         {/* Header Bar */}
-        <div className="sticky top-0 z-20 flex items-center justify-between border-b border-hairline bg-[var(--bg-glass)] px-6 py-4 backdrop-blur-xl">
+        <div className="sticky top-0 z-20 flex items-center justify-between border-b border-hairline bg-[var(--bg-primary)] px-6 py-4">
           <div>
             <span className="font-mono-tech text-[10px] tracking-[0.22em] text-[var(--accent-vermilion)] uppercase">
               {product.code} / TECHNICAL DOSSIER

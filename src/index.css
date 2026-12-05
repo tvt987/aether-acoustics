@@ -70,7 +70,7 @@ html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   scroll-behavior: auto;
-  overscroll-behavior: contain;
+  overflow-x: clip;
 }
 
 body {
@@ -78,9 +78,12 @@ body {
   min-height: 100vh;
   background-color: var(--bg-primary);
   color: var(--text-primary);
-  overflow-x: hidden;
-  overscroll-behavior: contain;
+  overflow-x: clip;
   transition: background-color 0.35s var(--ease-studio), color 0.35s var(--ease-studio);
+}
+
+.scroll-contain {
+  overscroll-behavior: contain;
 }
 
 button,

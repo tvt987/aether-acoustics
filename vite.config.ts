@@ -8,32 +8,63 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: false,
+    modulePreload: {
+      resolveDependencies(_filename, deps) {
+        return deps.filter((dep) => !dep.includes('workbench-deep'));
+      }
+    },
     rollupOptions: {
       output: {
-        manualChunks(id) {
-          if (id.includes('node_modules/three')) {
-            return 'three';
+        manualChunks(rawId) {
+          const id = rawId.split('\\').join('/');
+
+          if (id.includes('/node_modules/three')) {
+            return 'vendor-three';
           }
+
           if (
-            id.includes('node_modules/react/') ||
-            id.includes('node_modules/react-dom/') ||
-            id.includes('node_modules/scheduler/')
+            id.includes('/node_modules/react/') ||
+            id.includes('/node_modules/react-dom/') ||
+            id.includes('/node_modules/scheduler/') ||
+            id.includes('/node_modules/lucide-react')
           ) {
-            return 'react';
+            return 'vendor-react';
           }
-          if (id.includes('node_modules/gsap') || id.includes('node_modules/lenis')) {
-            return 'motion';
-          }
-          if (id.includes('node_modules/lucide-react') || id.includes('node_modules/zod')) {
-            return 'ui';
-          }
+
           if (
-            (id.includes('/src/engines/') || id.includes('\\src\\engines\\')) &&
-            !id.includes('speakerPlacementEngine') &&
-            !id.includes('acousticRayTracerEngine')
+            id.includes('/node_modules/zod') ||
+            id.includes('/src/components/WorkbenchDeep') ||
+            id.includes('/src/components/AcousticAnatomy') ||
+            id.includes('/src/components/RoomAcousticsLab') ||
+            id.includes('/src/components/SpeakerPlacementLab') ||
+            id.includes('/src/components/SpatialAuditionLab') ||
+            id.includes('/src/components/SpatialRadarAndRoomLab') ||
+            id.includes('/src/components/AcousticMeasurementSuite') ||
+            id.includes('/src/components/CollectionGallery') ||
+            id.includes('/src/components/ProductArtwork') ||
+            id.includes('/src/components/ProductQuickView') ||
+            id.includes('/src/components/HardwareCompareDrawer') ||
+            id.includes('/src/components/CartDrawer') ||
+            id.includes('/src/components/CheckoutModal') ||
+            id.includes('/src/engines/speakerPlacementEngine') ||
+            id.includes('/src/engines/spatialAcoustics') ||
+            id.includes('/src/engines/checkout')
           ) {
-            return 'engines';
+            return 'workbench-deep';
           }
+
+          if (
+            id.includes('/src/components/AetherSanctuary') ||
+            id.includes('/src/graphics/') ||
+            id.includes('/src/telemetry/') ||
+            id.includes('/src/engines/') ||
+            id.includes('/src/data/') ||
+            id.includes('/src/i18n/') ||
+            id.includes('/src/utils/')
+          ) {
+            return 'aether-stage';
+          }
+
           return undefined;
         }
       }

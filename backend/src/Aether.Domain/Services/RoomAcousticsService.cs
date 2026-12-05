@@ -122,6 +122,9 @@ public sealed class RoomAcousticsService : IRoomAcousticsService
         List<StandingWaveModeResult> topModes = allModes
             .OrderByDescending(m => m.ExcessDb)
             .ThenBy(m => m.FreqHz)
+            .ThenByDescending(m => m.Nx)
+            .ThenByDescending(m => m.Ny)
+            .ThenByDescending(m => m.Nz)
             .Take(10)
             .ToList();
 
@@ -257,7 +260,13 @@ public sealed class RoomAcousticsService : IRoomAcousticsService
         raw.Sort((a, b) =>
         {
             int cmp = a.FreqHz.CompareTo(b.FreqHz);
-            return cmp != 0 ? cmp : a.Order.CompareTo(b.Order);
+            if (cmp != 0) return cmp;
+            cmp = a.Order.CompareTo(b.Order);
+            if (cmp != 0) return cmp;
+            cmp = b.Nx.CompareTo(a.Nx);
+            if (cmp != 0) return cmp;
+            cmp = b.Ny.CompareTo(a.Ny);
+            return cmp != 0 ? cmp : b.Nz.CompareTo(a.Nz);
         });
 
         var result = new List<StandingWaveModeResult>(raw.Count);
@@ -317,11 +326,20 @@ public sealed class RoomAcousticsService : IRoomAcousticsService
             .Where(m => m.FreqHz <= ceiling)
             .OrderByDescending(m => m.ExcessDb + (m.Type == "axial" ? 1.8 : 0.0))
             .ThenBy(m => m.FreqHz)
+            .ThenByDescending(m => m.Nx)
+            .ThenByDescending(m => m.Ny)
+            .ThenByDescending(m => m.Nz)
             .ToList();
 
         List<StandingWaveModeResult> pool = candidates.Count >= 3
             ? candidates
-            : modes.OrderByDescending(m => m.ExcessDb).ThenBy(m => m.FreqHz).ToList();
+            : modes
+                .OrderByDescending(m => m.ExcessDb)
+                .ThenBy(m => m.FreqHz)
+                .ThenByDescending(m => m.Nx)
+                .ThenByDescending(m => m.Ny)
+                .ThenByDescending(m => m.Nz)
+                .ToList();
 
         var selected = new List<StandingWaveModeResult>(5);
         foreach (var candidate in pool)
@@ -347,7 +365,15 @@ public sealed class RoomAcousticsService : IRoomAcousticsService
             }
         }
 
-        selected.Sort((a, b) => a.FreqHz.CompareTo(b.FreqHz));
+        selected.Sort((a, b) =>
+        {
+            int cmp = a.FreqHz.CompareTo(b.FreqHz);
+            if (cmp != 0) return cmp;
+            cmp = b.Nx.CompareTo(a.Nx);
+            if (cmp != 0) return cmp;
+            cmp = b.Ny.CompareTo(a.Ny);
+            return cmp != 0 ? cmp : b.Nz.CompareTo(a.Nz);
+        });
 
         var filters = new List<AutoEqFilterResult>(selected.Count);
         for (int i = 0; i < selected.Count; i++)

@@ -1,0 +1,1689 @@
+{
+  "schemaVersion": "aether-acoustics.golden-vectors.v1",
+  "sourceAdr": "ADR-001-Sabine-Eyring-Room-Acoustics-And-Biquad-DSP",
+  "constants": {
+    "speedOfSoundMs": 343,
+    "masteringRt60MinSec": 0.25,
+    "masteringRt60MaxSec": 0.45,
+    "isoThirdOctaveFreqsHz": [
+      20,
+      25,
+      31.5,
+      40,
+      50,
+      63,
+      80,
+      100,
+      125,
+      160,
+      200,
+      250,
+      315,
+      400,
+      500,
+      630,
+      800,
+      1000,
+      1250,
+      1600,
+      2000,
+      2500,
+      3150,
+      4000,
+      5000,
+      6300,
+      8000,
+      10000,
+      12500,
+      16000,
+      20000
+    ]
+  },
+  "helmholtzCases": [
+    {
+      "id": "axial_L1_6.86",
+      "nx": 1,
+      "ny": 0,
+      "nz": 0,
+      "lengthM": 6.86,
+      "widthM": 5,
+      "heightM": 3.43,
+      "expectedFreqHz": 25
+    },
+    {
+      "id": "axial_W1_5.00",
+      "nx": 0,
+      "ny": 1,
+      "nz": 0,
+      "lengthM": 6.86,
+      "widthM": 5,
+      "heightM": 3.43,
+      "expectedFreqHz": 34.3
+    },
+    {
+      "id": "axial_H1_3.43",
+      "nx": 0,
+      "ny": 0,
+      "nz": 1,
+      "lengthM": 6.86,
+      "widthM": 5,
+      "heightM": 3.43,
+      "expectedFreqHz": 50
+    },
+    {
+      "id": "axial_L3_5.60",
+      "nx": 3,
+      "ny": 0,
+      "nz": 0,
+      "lengthM": 5.6,
+      "widthM": 4.2,
+      "heightM": 2.9,
+      "expectedFreqHz": 91.875
+    },
+    {
+      "id": "tangential_L1_W1",
+      "nx": 1,
+      "ny": 1,
+      "nz": 0,
+      "lengthM": 6,
+      "widthM": 4,
+      "heightM": 3,
+      "expectedFreqHz": 51.529337
+    },
+    {
+      "id": "tangential_L2_W1",
+      "nx": 2,
+      "ny": 1,
+      "nz": 0,
+      "lengthM": 5.6,
+      "widthM": 4.2,
+      "heightM": 2.9,
+      "expectedFreqHz": 73.613339
+    },
+    {
+      "id": "tangential_W2_H1",
+      "nx": 0,
+      "ny": 2,
+      "nz": 1,
+      "lengthM": 6.4,
+      "widthM": 4.8,
+      "heightM": 2.9,
+      "expectedFreqHz": 92.75553
+    }
+  ],
+  "schroederCases": [
+    {
+      "rt60Sec": 0.4,
+      "volumeM3": 100,
+      "expectedSchroederHz": 126.5
+    },
+    {
+      "rt60Sec": 0.31,
+      "volumeM3": 89.09,
+      "expectedSchroederHz": 118
+    },
+    {
+      "rt60Sec": 0.85,
+      "volumeM3": 68.21,
+      "expectedSchroederHz": 223.3
+    }
+  ],
+  "boltCases": [
+    {
+      "id": "bolt_optimal_sanctuary",
+      "lengthM": 5.6,
+      "widthM": 4.2,
+      "heightM": 2.9,
+      "expected": {
+        "ratioWidthToHeight": 1.45,
+        "ratioLengthToHeight": 1.93,
+        "ratioLabel": "1 : 1.45 : 1.93",
+        "insideBoltArea": true,
+        "score": 92,
+        "grade": "A+",
+        "degenerateWarning": false
+      }
+    },
+    {
+      "id": "bolt_transposed_sanctuary",
+      "lengthM": 4.2,
+      "widthM": 5.6,
+      "heightM": 2.9,
+      "expected": {
+        "ratioWidthToHeight": 1.45,
+        "ratioLengthToHeight": 1.93,
+        "ratioLabel": "1 : 1.45 : 1.93",
+        "insideBoltArea": true,
+        "score": 92,
+        "grade": "A+",
+        "degenerateWarning": false
+      }
+    },
+    {
+      "id": "bolt_degenerate_cube",
+      "lengthM": 3.5,
+      "widthM": 3.5,
+      "heightM": 3.5,
+      "expected": {
+        "ratioWidthToHeight": 1,
+        "ratioLengthToHeight": 1,
+        "ratioLabel": "1 : 1.00 : 1.00",
+        "insideBoltArea": false,
+        "score": 12,
+        "grade": "D",
+        "degenerateWarning": true
+      }
+    },
+    {
+      "id": "bolt_mastering_chamber",
+      "lengthM": 6.4,
+      "widthM": 4.8,
+      "heightM": 2.9,
+      "expected": {
+        "ratioWidthToHeight": 1.66,
+        "ratioLengthToHeight": 2.21,
+        "ratioLabel": "1 : 1.66 : 2.21",
+        "insideBoltArea": true,
+        "score": 92,
+        "grade": "A+",
+        "degenerateWarning": false
+      }
+    }
+  ],
+  "roomAnalysisCases": [
+    {
+      "id": "default_timber_sanctuary",
+      "input": {
+        "id": "default_timber_sanctuary",
+        "dimensions": {
+          "lengthM": 5.6,
+          "widthM": 4.2,
+          "heightM": 2.9
+        },
+        "surfacePreset": "timber-living-room",
+        "treatment": {
+          "bassTraps": 4,
+          "broadbandAbsorbers": 6,
+          "qrdDiffusers": 4
+        }
+      },
+      "expected": {
+        "volumeM3": 68.21,
+        "surfaceAreaM2": 103.88,
+        "baselineMidRt60Sec": 0.479,
+        "treatedMidRt60Sec": 0.34,
+        "rt60ReductionPct": 29,
+        "bandsInMasteringTarget": 6,
+        "baselineSchroederHz": 167.6,
+        "schroederFreqHz": 141.2,
+        "bolt": {
+          "ratioWidthToHeight": 1.45,
+          "ratioLengthToHeight": 1.93,
+          "ratioLabel": "1 : 1.45 : 1.93",
+          "insideBoltArea": true,
+          "score": 92,
+          "grade": "A+",
+          "degenerateWarning": false
+        },
+        "bands": [
+          {
+            "band": "125Hz",
+            "freqHz": 125,
+            "baselineAlpha": 0.16,
+            "treatedAlpha": 0.218,
+            "baselineSabineSec": 0.661,
+            "baselineEyringSec": 0.606,
+            "treatedSabineSec": 0.458,
+            "treatedEyringSec": 0.431,
+            "inMasteringTarget": true
+          },
+          {
+            "band": "250Hz",
+            "freqHz": 250,
+            "baselineAlpha": 0.15,
+            "treatedAlpha": 0.221,
+            "baselineSabineSec": 0.705,
+            "baselineEyringSec": 0.65,
+            "treatedSabineSec": 0.446,
+            "treatedEyringSec": 0.424,
+            "inMasteringTarget": true
+          },
+          {
+            "band": "500Hz",
+            "freqHz": 500,
+            "baselineAlpha": 0.18,
+            "treatedAlpha": 0.253,
+            "baselineSabineSec": 0.587,
+            "baselineEyringSec": 0.533,
+            "treatedSabineSec": 0.386,
+            "treatedEyringSec": 0.362,
+            "inMasteringTarget": true
+          },
+          {
+            "band": "1kHz",
+            "freqHz": 1000,
+            "baselineAlpha": 0.22,
+            "treatedAlpha": 0.283,
+            "baselineSabineSec": 0.481,
+            "baselineEyringSec": 0.425,
+            "treatedSabineSec": 0.347,
+            "treatedEyringSec": 0.317,
+            "inMasteringTarget": true
+          },
+          {
+            "band": "2kHz",
+            "freqHz": 2000,
+            "baselineAlpha": 0.26,
+            "treatedAlpha": 0.314,
+            "baselineSabineSec": 0.407,
+            "baselineEyringSec": 0.351,
+            "treatedSabineSec": 0.315,
+            "treatedEyringSec": 0.281,
+            "inMasteringTarget": true
+          },
+          {
+            "band": "4kHz",
+            "freqHz": 4000,
+            "baselineAlpha": 0.28,
+            "treatedAlpha": 0.328,
+            "baselineSabineSec": 0.378,
+            "baselineEyringSec": 0.322,
+            "treatedSabineSec": 0.303,
+            "treatedEyringSec": 0.266,
+            "inMasteringTarget": true
+          }
+        ],
+        "topModes": [
+          {
+            "nx": 0,
+            "ny": 0,
+            "nz": 2,
+            "label": "(0,0,2)",
+            "type": "axial",
+            "axisLabel": "H2",
+            "freqHz": 118.3,
+            "order": 2,
+            "excessDb": 12.8,
+            "clustered": true
+          },
+          {
+            "nx": 0,
+            "ny": 3,
+            "nz": 0,
+            "label": "(0,3,0)",
+            "type": "axial",
+            "axisLabel": "W3",
+            "freqHz": 122.5,
+            "order": 3,
+            "excessDb": 11.7,
+            "clustered": true
+          },
+          {
+            "nx": 0,
+            "ny": 0,
+            "nz": 3,
+            "label": "(0,0,3)",
+            "type": "axial",
+            "axisLabel": "H3",
+            "freqHz": 177.4,
+            "order": 3,
+            "excessDb": 11.7,
+            "clustered": true
+          },
+          {
+            "nx": 0,
+            "ny": 0,
+            "nz": 1,
+            "label": "(0,0,1)",
+            "type": "axial",
+            "axisLabel": "H1",
+            "freqHz": 59.1,
+            "order": 1,
+            "excessDb": 11.5,
+            "clustered": true
+          },
+          {
+            "nx": 4,
+            "ny": 0,
+            "nz": 0,
+            "label": "(4,0,0)",
+            "type": "axial",
+            "axisLabel": "L4",
+            "freqHz": 122.5,
+            "order": 4,
+            "excessDb": 10.9,
+            "clustered": true
+          },
+          {
+            "nx": 0,
+            "ny": 0,
+            "nz": 4,
+            "label": "(0,0,4)",
+            "type": "axial",
+            "axisLabel": "H4",
+            "freqHz": 236.6,
+            "order": 4,
+            "excessDb": 10.9,
+            "clustered": true
+          },
+          {
+            "nx": 1,
+            "ny": 0,
+            "nz": 0,
+            "label": "(1,0,0)",
+            "type": "axial",
+            "axisLabel": "L1",
+            "freqHz": 30.6,
+            "order": 1,
+            "excessDb": 10.1,
+            "clustered": false
+          },
+          {
+            "nx": 0,
+            "ny": 1,
+            "nz": 0,
+            "label": "(0,1,0)",
+            "type": "axial",
+            "axisLabel": "W1",
+            "freqHz": 40.8,
+            "order": 1,
+            "excessDb": 10.1,
+            "clustered": false
+          },
+          {
+            "nx": 2,
+            "ny": 0,
+            "nz": 0,
+            "label": "(2,0,0)",
+            "type": "axial",
+            "axisLabel": "L2",
+            "freqHz": 61.3,
+            "order": 2,
+            "excessDb": 10.1,
+            "clustered": true
+          },
+          {
+            "nx": 1,
+            "ny": 0,
+            "nz": 2,
+            "label": "(1,0,2)",
+            "type": "tangential",
+            "axisLabel": "L1+H2",
+            "freqHz": 122.2,
+            "order": 3,
+            "excessDb": 9,
+            "clustered": true
+          }
+        ],
+        "autoEqFilters": [
+          {
+            "id": "room-eq-1",
+            "type": "peaking",
+            "freqHz": 30.6,
+            "gainDb": -6.9,
+            "q": 8.3,
+            "targetModeLabel": "(1,0,0) L1",
+            "targetModeType": "axial"
+          },
+          {
+            "id": "room-eq-2",
+            "type": "peaking",
+            "freqHz": 40.8,
+            "gainDb": -6.9,
+            "q": 8.3,
+            "targetModeLabel": "(0,1,0) W1",
+            "targetModeType": "axial"
+          },
+          {
+            "id": "room-eq-3",
+            "type": "peaking",
+            "freqHz": 59.1,
+            "gainDb": -7.8,
+            "q": 6.3,
+            "targetModeLabel": "(0,0,1) H1",
+            "targetModeType": "axial"
+          },
+          {
+            "id": "room-eq-4",
+            "type": "peaking",
+            "freqHz": 118.3,
+            "gainDb": -8.7,
+            "q": 6.3,
+            "targetModeLabel": "(0,0,2) H2",
+            "targetModeType": "axial"
+          },
+          {
+            "id": "room-eq-5",
+            "type": "peaking",
+            "freqHz": 177.4,
+            "gainDb": -8,
+            "q": 6.3,
+            "targetModeLabel": "(0,0,3) H3",
+            "targetModeType": "axial"
+          }
+        ]
+      }
+    },
+    {
+      "id": "bare_concrete_chamber",
+      "input": {
+        "id": "bare_concrete_chamber",
+        "dimensions": {
+          "lengthM": 6.4,
+          "widthM": 4.8,
+          "heightM": 2.9
+        },
+        "surfacePreset": "bare-concrete",
+        "treatment": {
+          "bassTraps": 0,
+          "broadbandAbsorbers": 0,
+          "qrdDiffusers": 0
+        }
+      },
+      "expected": {
+        "volumeM3": 89.09,
+        "surfaceAreaM2": 126.4,
+        "baselineMidRt60Sec": 2.496,
+        "treatedMidRt60Sec": 2.496,
+        "rt60ReductionPct": 0,
+        "bandsInMasteringTarget": 0,
+        "baselineSchroederHz": 334.8,
+        "schroederFreqHz": 334.8,
+        "bolt": {
+          "ratioWidthToHeight": 1.66,
+          "ratioLengthToHeight": 2.21,
+          "ratioLabel": "1 : 1.66 : 2.21",
+          "insideBoltArea": true,
+          "score": 92,
+          "grade": "A+",
+          "degenerateWarning": false
+        },
+        "bands": [
+          {
+            "band": "125Hz",
+            "freqHz": 125,
+            "baselineAlpha": 0.02,
+            "treatedAlpha": 0.02,
+            "baselineSabineSec": 5.674,
+            "baselineEyringSec": 5.617,
+            "treatedSabineSec": 5.674,
+            "treatedEyringSec": 5.617,
+            "inMasteringTarget": false
+          },
+          {
+            "band": "250Hz",
+            "freqHz": 250,
+            "baselineAlpha": 0.03,
+            "treatedAlpha": 0.03,
+            "baselineSabineSec": 3.782,
+            "baselineEyringSec": 3.725,
+            "treatedSabineSec": 3.782,
+            "treatedEyringSec": 3.725,
+            "inMasteringTarget": false
+          },
+          {
+            "band": "500Hz",
+            "freqHz": 500,
+            "baselineAlpha": 0.04,
+            "treatedAlpha": 0.04,
+            "baselineSabineSec": 2.837,
+            "baselineEyringSec": 2.78,
+            "treatedSabineSec": 2.837,
+            "treatedEyringSec": 2.78,
+            "inMasteringTarget": false
+          },
+          {
+            "band": "1kHz",
+            "freqHz": 1000,
+            "baselineAlpha": 0.05,
+            "treatedAlpha": 0.05,
+            "baselineSabineSec": 2.269,
+            "baselineEyringSec": 2.212,
+            "treatedSabineSec": 2.269,
+            "treatedEyringSec": 2.212,
+            "inMasteringTarget": false
+          },
+          {
+            "band": "2kHz",
+            "freqHz": 2000,
+            "baselineAlpha": 0.06,
+            "treatedAlpha": 0.06,
+            "baselineSabineSec": 1.891,
+            "baselineEyringSec": 1.834,
+            "treatedSabineSec": 1.891,
+            "treatedEyringSec": 1.834,
+            "inMasteringTarget": false
+          },
+          {
+            "band": "4kHz",
+            "freqHz": 4000,
+            "baselineAlpha": 0.08,
+            "treatedAlpha": 0.08,
+            "baselineSabineSec": 1.418,
+            "baselineEyringSec": 1.361,
+            "treatedSabineSec": 1.418,
+            "treatedEyringSec": 1.361,
+            "inMasteringTarget": false
+          }
+        ],
+        "topModes": [
+          {
+            "nx": 0,
+            "ny": 0,
+            "nz": 2,
+            "label": "(0,0,2)",
+            "type": "axial",
+            "axisLabel": "H2",
+            "freqHz": 118.3,
+            "order": 2,
+            "excessDb": 14.1,
+            "clustered": true
+          },
+          {
+            "nx": 0,
+            "ny": 3,
+            "nz": 0,
+            "label": "(0,3,0)",
+            "type": "axial",
+            "axisLabel": "W3",
+            "freqHz": 107.2,
+            "order": 3,
+            "excessDb": 12.8,
+            "clustered": true
+          },
+          {
+            "nx": 0,
+            "ny": 0,
+            "nz": 3,
+            "label": "(0,0,3)",
+            "type": "axial",
+            "axisLabel": "H3",
+            "freqHz": 177.4,
+            "order": 3,
+            "excessDb": 12.8,
+            "clustered": true
+          },
+          {
+            "nx": 4,
+            "ny": 0,
+            "nz": 0,
+            "label": "(4,0,0)",
+            "type": "axial",
+            "axisLabel": "L4",
+            "freqHz": 107.2,
+            "order": 4,
+            "excessDb": 11.9,
+            "clustered": true
+          },
+          {
+            "nx": 0,
+            "ny": 4,
+            "nz": 0,
+            "label": "(0,4,0)",
+            "type": "axial",
+            "axisLabel": "W4",
+            "freqHz": 142.9,
+            "order": 4,
+            "excessDb": 11.9,
+            "clustered": true
+          },
+          {
+            "nx": 0,
+            "ny": 0,
+            "nz": 4,
+            "label": "(0,0,4)",
+            "type": "axial",
+            "axisLabel": "H4",
+            "freqHz": 236.6,
+            "order": 4,
+            "excessDb": 11.8,
+            "clustered": true
+          },
+          {
+            "nx": 1,
+            "ny": 0,
+            "nz": 0,
+            "label": "(1,0,0)",
+            "type": "axial",
+            "axisLabel": "L1",
+            "freqHz": 26.8,
+            "order": 1,
+            "excessDb": 11.6,
+            "clustered": false
+          },
+          {
+            "nx": 0,
+            "ny": 1,
+            "nz": 0,
+            "label": "(0,1,0)",
+            "type": "axial",
+            "axisLabel": "W1",
+            "freqHz": 35.7,
+            "order": 1,
+            "excessDb": 11.6,
+            "clustered": false
+          },
+          {
+            "nx": 0,
+            "ny": 0,
+            "nz": 1,
+            "label": "(0,0,1)",
+            "type": "axial",
+            "axisLabel": "H1",
+            "freqHz": 59.1,
+            "order": 1,
+            "excessDb": 11.6,
+            "clustered": false
+          },
+          {
+            "nx": 0,
+            "ny": 2,
+            "nz": 0,
+            "label": "(0,2,0)",
+            "type": "axial",
+            "axisLabel": "W2",
+            "freqHz": 71.5,
+            "order": 2,
+            "excessDb": 11.4,
+            "clustered": true
+          }
+        ],
+        "autoEqFilters": [
+          {
+            "id": "room-eq-1",
+            "type": "peaking",
+            "freqHz": 26.8,
+            "gainDb": -7.9,
+            "q": 8.3,
+            "targetModeLabel": "(1,0,0) L1",
+            "targetModeType": "axial"
+          },
+          {
+            "id": "room-eq-2",
+            "type": "peaking",
+            "freqHz": 118.3,
+            "gainDb": -9.5,
+            "q": 6.3,
+            "targetModeLabel": "(0,0,2) H2",
+            "targetModeType": "axial"
+          },
+          {
+            "id": "room-eq-3",
+            "type": "peaking",
+            "freqHz": 142.9,
+            "gainDb": -8.1,
+            "q": 6.3,
+            "targetModeLabel": "(0,4,0) W4",
+            "targetModeType": "axial"
+          },
+          {
+            "id": "room-eq-4",
+            "type": "peaking",
+            "freqHz": 177.4,
+            "gainDb": -8.7,
+            "q": 6.3,
+            "targetModeLabel": "(0,0,3) H3",
+            "targetModeType": "axial"
+          },
+          {
+            "id": "room-eq-5",
+            "type": "peaking",
+            "freqHz": 236.6,
+            "gainDb": -8,
+            "q": 6.3,
+            "targetModeLabel": "(0,0,4) H4",
+            "targetModeType": "axial"
+          }
+        ]
+      }
+    },
+    {
+      "id": "degenerate_cube_hazard",
+      "input": {
+        "id": "degenerate_cube_hazard",
+        "dimensions": {
+          "lengthM": 3.5,
+          "widthM": 3.5,
+          "heightM": 3.5
+        },
+        "surfacePreset": "bare-concrete",
+        "treatment": {
+          "bassTraps": 0,
+          "broadbandAbsorbers": 0,
+          "qrdDiffusers": 0
+        }
+      },
+      "expected": {
+        "volumeM3": 42.88,
+        "surfaceAreaM2": 73.5,
+        "baselineMidRt60Sec": 2.066,
+        "treatedMidRt60Sec": 2.066,
+        "rt60ReductionPct": 0,
+        "bandsInMasteringTarget": 0,
+        "baselineSchroederHz": 439,
+        "schroederFreqHz": 439,
+        "bolt": {
+          "ratioWidthToHeight": 1,
+          "ratioLengthToHeight": 1,
+          "ratioLabel": "1 : 1.00 : 1.00",
+          "insideBoltArea": false,
+          "score": 12,
+          "grade": "D",
+          "degenerateWarning": true
+        },
+        "bands": [
+          {
+            "band": "125Hz",
+            "freqHz": 125,
+            "baselineAlpha": 0.02,
+            "treatedAlpha": 0.02,
+            "baselineSabineSec": 4.696,
+            "baselineEyringSec": 4.649,
+            "treatedSabineSec": 4.696,
+            "treatedEyringSec": 4.649,
+            "inMasteringTarget": false
+          },
+          {
+            "band": "250Hz",
+            "freqHz": 250,
+            "baselineAlpha": 0.03,
+            "treatedAlpha": 0.03,
+            "baselineSabineSec": 3.131,
+            "baselineEyringSec": 3.083,
+            "treatedSabineSec": 3.131,
+            "treatedEyringSec": 3.083,
+            "inMasteringTarget": false
+          },
+          {
+            "band": "500Hz",
+            "freqHz": 500,
+            "baselineAlpha": 0.04,
+            "treatedAlpha": 0.04,
+            "baselineSabineSec": 2.348,
+            "baselineEyringSec": 2.301,
+            "treatedSabineSec": 2.348,
+            "treatedEyringSec": 2.301,
+            "inMasteringTarget": false
+          },
+          {
+            "band": "1kHz",
+            "freqHz": 1000,
+            "baselineAlpha": 0.05,
+            "treatedAlpha": 0.05,
+            "baselineSabineSec": 1.878,
+            "baselineEyringSec": 1.831,
+            "treatedSabineSec": 1.878,
+            "treatedEyringSec": 1.831,
+            "inMasteringTarget": false
+          },
+          {
+            "band": "2kHz",
+            "freqHz": 2000,
+            "baselineAlpha": 0.06,
+            "treatedAlpha": 0.06,
+            "baselineSabineSec": 1.565,
+            "baselineEyringSec": 1.518,
+            "treatedSabineSec": 1.565,
+            "treatedEyringSec": 1.518,
+            "inMasteringTarget": false
+          },
+          {
+            "band": "4kHz",
+            "freqHz": 4000,
+            "baselineAlpha": 0.08,
+            "treatedAlpha": 0.08,
+            "baselineSabineSec": 1.174,
+            "baselineEyringSec": 1.126,
+            "treatedSabineSec": 1.174,
+            "treatedEyringSec": 1.126,
+            "inMasteringTarget": false
+          }
+        ],
+        "topModes": [
+          {
+            "nx": 1,
+            "ny": 0,
+            "nz": 0,
+            "label": "(1,0,0)",
+            "type": "axial",
+            "axisLabel": "L1",
+            "freqHz": 49,
+            "order": 1,
+            "excessDb": 14.5,
+            "clustered": true
+          },
+          {
+            "nx": 0,
+            "ny": 1,
+            "nz": 0,
+            "label": "(0,1,0)",
+            "type": "axial",
+            "axisLabel": "W1",
+            "freqHz": 49,
+            "order": 1,
+            "excessDb": 14.5,
+            "clustered": true
+          },
+          {
+            "nx": 0,
+            "ny": 0,
+            "nz": 1,
+            "label": "(0,0,1)",
+            "type": "axial",
+            "axisLabel": "H1",
+            "freqHz": 49,
+            "order": 1,
+            "excessDb": 14.5,
+            "clustered": true
+          },
+          {
+            "nx": 2,
+            "ny": 0,
+            "nz": 0,
+            "label": "(2,0,0)",
+            "type": "axial",
+            "axisLabel": "L2",
+            "freqHz": 98,
+            "order": 2,
+            "excessDb": 12.8,
+            "clustered": true
+          },
+          {
+            "nx": 0,
+            "ny": 2,
+            "nz": 0,
+            "label": "(0,2,0)",
+            "type": "axial",
+            "axisLabel": "W2",
+            "freqHz": 98,
+            "order": 2,
+            "excessDb": 12.8,
+            "clustered": true
+          },
+          {
+            "nx": 0,
+            "ny": 0,
+            "nz": 2,
+            "label": "(0,0,2)",
+            "type": "axial",
+            "axisLabel": "H2",
+            "freqHz": 98,
+            "order": 2,
+            "excessDb": 12.8,
+            "clustered": true
+          },
+          {
+            "nx": 4,
+            "ny": 0,
+            "nz": 0,
+            "label": "(4,0,0)",
+            "type": "axial",
+            "axisLabel": "L4",
+            "freqHz": 196,
+            "order": 4,
+            "excessDb": 11.8,
+            "clustered": true
+          },
+          {
+            "nx": 0,
+            "ny": 4,
+            "nz": 0,
+            "label": "(0,4,0)",
+            "type": "axial",
+            "axisLabel": "W4",
+            "freqHz": 196,
+            "order": 4,
+            "excessDb": 11.8,
+            "clustered": true
+          },
+          {
+            "nx": 0,
+            "ny": 0,
+            "nz": 4,
+            "label": "(0,0,4)",
+            "type": "axial",
+            "axisLabel": "H4",
+            "freqHz": 196,
+            "order": 4,
+            "excessDb": 11.8,
+            "clustered": true
+          },
+          {
+            "nx": 3,
+            "ny": 0,
+            "nz": 0,
+            "label": "(3,0,0)",
+            "type": "axial",
+            "axisLabel": "L3",
+            "freqHz": 147,
+            "order": 3,
+            "excessDb": 11.5,
+            "clustered": true
+          }
+        ],
+        "autoEqFilters": [
+          {
+            "id": "room-eq-1",
+            "type": "peaking",
+            "freqHz": 49,
+            "gainDb": -9.5,
+            "q": 6.3,
+            "targetModeLabel": "(1,0,0) L1",
+            "targetModeType": "axial"
+          },
+          {
+            "id": "room-eq-2",
+            "type": "peaking",
+            "freqHz": 69.3,
+            "gainDb": -6.5,
+            "q": 5.1,
+            "targetModeLabel": "(1,1,0) L1+W1",
+            "targetModeType": "tangential"
+          },
+          {
+            "id": "room-eq-3",
+            "type": "peaking",
+            "freqHz": 98,
+            "gainDb": -8.7,
+            "q": 6.3,
+            "targetModeLabel": "(2,0,0) L2",
+            "targetModeType": "axial"
+          },
+          {
+            "id": "room-eq-4",
+            "type": "peaking",
+            "freqHz": 147,
+            "gainDb": -7.8,
+            "q": 6.3,
+            "targetModeLabel": "(3,0,0) L3",
+            "targetModeType": "axial"
+          },
+          {
+            "id": "room-eq-5",
+            "type": "peaking",
+            "freqHz": 196,
+            "gainDb": -8,
+            "q": 6.3,
+            "targetModeLabel": "(4,0,0) L4",
+            "targetModeType": "axial"
+          }
+        ]
+      }
+    },
+    {
+      "id": "treated_mastering_suite",
+      "input": {
+        "id": "treated_mastering_suite",
+        "dimensions": {
+          "lengthM": 6.2,
+          "widthM": 4.5,
+          "heightM": 3
+        },
+        "surfacePreset": "treated-mastering-suite",
+        "treatment": {
+          "bassTraps": 8,
+          "broadbandAbsorbers": 10,
+          "qrdDiffusers": 6
+        }
+      },
+      "expected": {
+        "volumeM3": 83.7,
+        "surfaceAreaM2": 120,
+        "baselineMidRt60Sec": 0.145,
+        "treatedMidRt60Sec": 0.123,
+        "rt60ReductionPct": 15.2,
+        "bandsInMasteringTarget": 0,
+        "baselineSchroederHz": 83.2,
+        "schroederFreqHz": 76.7,
+        "bolt": {
+          "ratioWidthToHeight": 1.5,
+          "ratioLengthToHeight": 2.07,
+          "ratioLabel": "1 : 1.50 : 2.07",
+          "insideBoltArea": true,
+          "score": 90,
+          "grade": "A+",
+          "degenerateWarning": false
+        },
+        "bands": [
+          {
+            "band": "125Hz",
+            "freqHz": 125,
+            "baselineAlpha": 0.34,
+            "treatedAlpha": 0.413,
+            "baselineSabineSec": 0.33,
+            "baselineEyringSec": 0.27,
+            "treatedSabineSec": 0.246,
+            "treatedEyringSec": 0.211,
+            "inMasteringTarget": false
+          },
+          {
+            "band": "250Hz",
+            "freqHz": 250,
+            "baselineAlpha": 0.44,
+            "treatedAlpha": 0.512,
+            "baselineSabineSec": 0.255,
+            "baselineEyringSec": 0.194,
+            "treatedSabineSec": 0.195,
+            "treatedEyringSec": 0.157,
+            "inMasteringTarget": false
+          },
+          {
+            "band": "500Hz",
+            "freqHz": 500,
+            "baselineAlpha": 0.52,
+            "treatedAlpha": 0.584,
+            "baselineSabineSec": 0.216,
+            "baselineEyringSec": 0.153,
+            "treatedSabineSec": 0.169,
+            "treatedEyringSec": 0.128,
+            "inMasteringTarget": false
+          },
+          {
+            "band": "1kHz",
+            "freqHz": 1000,
+            "baselineAlpha": 0.56,
+            "treatedAlpha": 0.612,
+            "baselineSabineSec": 0.201,
+            "baselineEyringSec": 0.137,
+            "treatedSabineSec": 0.163,
+            "treatedEyringSec": 0.118,
+            "inMasteringTarget": false
+          },
+          {
+            "band": "2kHz",
+            "freqHz": 2000,
+            "baselineAlpha": 0.54,
+            "treatedAlpha": 0.589,
+            "baselineSabineSec": 0.208,
+            "baselineEyringSec": 0.145,
+            "treatedSabineSec": 0.172,
+            "treatedEyringSec": 0.126,
+            "inMasteringTarget": false
+          },
+          {
+            "band": "4kHz",
+            "freqHz": 4000,
+            "baselineAlpha": 0.5,
+            "treatedAlpha": 0.548,
+            "baselineSabineSec": 0.225,
+            "baselineEyringSec": 0.162,
+            "treatedSabineSec": 0.187,
+            "treatedEyringSec": 0.141,
+            "inMasteringTarget": false
+          }
+        ],
+        "topModes": [
+          {
+            "nx": 0,
+            "ny": 0,
+            "nz": 2,
+            "label": "(0,0,2)",
+            "type": "axial",
+            "axisLabel": "H2",
+            "freqHz": 114.3,
+            "order": 2,
+            "excessDb": 11.3,
+            "clustered": true
+          },
+          {
+            "nx": 0,
+            "ny": 3,
+            "nz": 0,
+            "label": "(0,3,0)",
+            "type": "axial",
+            "axisLabel": "W3",
+            "freqHz": 114.3,
+            "order": 3,
+            "excessDb": 10.4,
+            "clustered": true
+          },
+          {
+            "nx": 0,
+            "ny": 0,
+            "nz": 3,
+            "label": "(0,0,3)",
+            "type": "axial",
+            "axisLabel": "H3",
+            "freqHz": 171.5,
+            "order": 3,
+            "excessDb": 10.3,
+            "clustered": true
+          },
+          {
+            "nx": 0,
+            "ny": 0,
+            "nz": 1,
+            "label": "(0,0,1)",
+            "type": "axial",
+            "axisLabel": "H1",
+            "freqHz": 57.2,
+            "order": 1,
+            "excessDb": 10,
+            "clustered": true
+          },
+          {
+            "nx": 4,
+            "ny": 0,
+            "nz": 0,
+            "label": "(4,0,0)",
+            "type": "axial",
+            "axisLabel": "L4",
+            "freqHz": 110.6,
+            "order": 4,
+            "excessDb": 9.7,
+            "clustered": true
+          },
+          {
+            "nx": 0,
+            "ny": 0,
+            "nz": 4,
+            "label": "(0,0,4)",
+            "type": "axial",
+            "axisLabel": "H4",
+            "freqHz": 228.7,
+            "order": 4,
+            "excessDb": 9.4,
+            "clustered": true
+          },
+          {
+            "nx": 2,
+            "ny": 0,
+            "nz": 0,
+            "label": "(2,0,0)",
+            "type": "axial",
+            "axisLabel": "L2",
+            "freqHz": 55.3,
+            "order": 2,
+            "excessDb": 8.8,
+            "clustered": true
+          },
+          {
+            "nx": 1,
+            "ny": 0,
+            "nz": 0,
+            "label": "(1,0,0)",
+            "type": "axial",
+            "axisLabel": "L1",
+            "freqHz": 27.7,
+            "order": 1,
+            "excessDb": 8.6,
+            "clustered": false
+          },
+          {
+            "nx": 0,
+            "ny": 1,
+            "nz": 0,
+            "label": "(0,1,0)",
+            "type": "axial",
+            "axisLabel": "W1",
+            "freqHz": 38.1,
+            "order": 1,
+            "excessDb": 8.6,
+            "clustered": false
+          },
+          {
+            "nx": 1,
+            "ny": 0,
+            "nz": 2,
+            "label": "(1,0,2)",
+            "type": "tangential",
+            "axisLabel": "L1+H2",
+            "freqHz": 117.6,
+            "order": 3,
+            "excessDb": 8.2,
+            "clustered": true
+          }
+        ],
+        "autoEqFilters": [
+          {
+            "id": "room-eq-1",
+            "type": "peaking",
+            "freqHz": 27.7,
+            "gainDb": -5.8,
+            "q": 7.5,
+            "targetModeLabel": "(1,0,0) L1",
+            "targetModeType": "axial"
+          },
+          {
+            "id": "room-eq-2",
+            "type": "peaking",
+            "freqHz": 38.1,
+            "gainDb": -5.8,
+            "q": 7.5,
+            "targetModeLabel": "(0,1,0) W1",
+            "targetModeType": "axial"
+          },
+          {
+            "id": "room-eq-3",
+            "type": "peaking",
+            "freqHz": 57.2,
+            "gainDb": -6.8,
+            "q": 6.3,
+            "targetModeLabel": "(0,0,1) H1",
+            "targetModeType": "axial"
+          },
+          {
+            "id": "room-eq-4",
+            "type": "peaking",
+            "freqHz": 114.3,
+            "gainDb": -7.7,
+            "q": 6.3,
+            "targetModeLabel": "(0,0,2) H2",
+            "targetModeType": "axial"
+          },
+          {
+            "id": "room-eq-5",
+            "type": "peaking",
+            "freqHz": 171.5,
+            "gainDb": -7,
+            "q": 6.3,
+            "targetModeLabel": "(0,0,3) H3",
+            "targetModeType": "axial"
+          }
+        ]
+      }
+    }
+  ],
+  "biquadCascadeCases": [
+    {
+      "id": "single_peaking_1khz_cut",
+      "sampleRateHz": 48000,
+      "filters": [
+        {
+          "type": "peaking",
+          "freqHz": 1000,
+          "gainDb": -6,
+          "q": 5
+        }
+      ],
+      "expectedCoefficients": [
+        {
+          "b0": 0.99097,
+          "b1": -1.946992,
+          "b2": 0.972823,
+          "a1": -1.946992,
+          "a2": 0.963793,
+          "juryStable": true
+        }
+      ],
+      "expectedPoints": [
+        {
+          "freqHz": 20,
+          "magnitudeDb": 0,
+          "phaseDeg": -0.16
+        },
+        {
+          "freqHz": 25,
+          "magnitudeDb": 0,
+          "phaseDeg": -0.2
+        },
+        {
+          "freqHz": 31.5,
+          "magnitudeDb": 0,
+          "phaseDeg": -0.25
+        },
+        {
+          "freqHz": 40,
+          "magnitudeDb": 0,
+          "phaseDeg": -0.32
+        },
+        {
+          "freqHz": 50,
+          "magnitudeDb": -0.001,
+          "phaseDeg": -0.4
+        },
+        {
+          "freqHz": 63,
+          "magnitudeDb": -0.001,
+          "phaseDeg": -0.51
+        },
+        {
+          "freqHz": 80,
+          "magnitudeDb": -0.002,
+          "phaseDeg": -0.65
+        },
+        {
+          "freqHz": 100,
+          "magnitudeDb": -0.003,
+          "phaseDeg": -0.81
+        },
+        {
+          "freqHz": 125,
+          "magnitudeDb": -0.004,
+          "phaseDeg": -1.02
+        },
+        {
+          "freqHz": 160,
+          "magnitudeDb": -0.007,
+          "phaseDeg": -1.32
+        },
+        {
+          "freqHz": 200,
+          "magnitudeDb": -0.011,
+          "phaseDeg": -1.68
+        },
+        {
+          "freqHz": 250,
+          "magnitudeDb": -0.018,
+          "phaseDeg": -2.14
+        },
+        {
+          "freqHz": 315,
+          "magnitudeDb": -0.031,
+          "phaseDeg": -2.8
+        },
+        {
+          "freqHz": 400,
+          "magnitudeDb": -0.058,
+          "phaseDeg": -3.8
+        },
+        {
+          "freqHz": 500,
+          "magnitudeDb": -0.112,
+          "phaseDeg": -5.26
+        },
+        {
+          "freqHz": 630,
+          "magnitudeDb": -0.268,
+          "phaseDeg": -8.01
+        },
+        {
+          "freqHz": 800,
+          "magnitudeDb": -1.029,
+          "phaseDeg": -14.63
+        },
+        {
+          "freqHz": 1000,
+          "magnitudeDb": -6,
+          "phaseDeg": 0
+        },
+        {
+          "freqHz": 1250,
+          "magnitudeDb": -1.027,
+          "phaseDeg": 14.62
+        },
+        {
+          "freqHz": 1600,
+          "magnitudeDb": -0.257,
+          "phaseDeg": 7.86
+        },
+        {
+          "freqHz": 2000,
+          "magnitudeDb": -0.111,
+          "phaseDeg": 5.24
+        },
+        {
+          "freqHz": 2500,
+          "magnitudeDb": -0.057,
+          "phaseDeg": 3.77
+        },
+        {
+          "freqHz": 3150,
+          "magnitudeDb": -0.031,
+          "phaseDeg": 2.79
+        },
+        {
+          "freqHz": 4000,
+          "magnitudeDb": -0.018,
+          "phaseDeg": 2.09
+        },
+        {
+          "freqHz": 5000,
+          "magnitudeDb": -0.01,
+          "phaseDeg": 1.62
+        },
+        {
+          "freqHz": 6300,
+          "magnitudeDb": -0.006,
+          "phaseDeg": 1.24
+        },
+        {
+          "freqHz": 8000,
+          "magnitudeDb": -0.003,
+          "phaseDeg": 0.93
+        },
+        {
+          "freqHz": 10000,
+          "magnitudeDb": -0.002,
+          "phaseDeg": 0.69
+        },
+        {
+          "freqHz": 12500,
+          "magnitudeDb": -0.001,
+          "phaseDeg": 0.5
+        },
+        {
+          "freqHz": 16000,
+          "magnitudeDb": 0,
+          "phaseDeg": 0.31
+        },
+        {
+          "freqHz": 20000,
+          "magnitudeDb": 0,
+          "phaseDeg": 0.14
+        }
+      ]
+    },
+    {
+      "id": "surgical_room_correction_4band_cascade",
+      "sampleRateHz": 48000,
+      "filters": [
+        {
+          "type": "peaking",
+          "freqHz": 40.8,
+          "gainDb": -6.5,
+          "q": 6.6
+        },
+        {
+          "type": "peaking",
+          "freqHz": 60.2,
+          "gainDb": -5.8,
+          "q": 7.5
+        },
+        {
+          "type": "lowshelf",
+          "freqHz": 120,
+          "gainDb": 2.5,
+          "q": 0.707
+        },
+        {
+          "type": "highshelf",
+          "freqHz": 8000,
+          "gainDb": -1.5,
+          "q": 0.707
+        }
+      ],
+      "expectedCoefficients": [
+        {
+          "b0": 0.99969,
+          "b1": -1.998796,
+          "b2": 0.999134,
+          "a1": -1.998796,
+          "a2": 0.998824,
+          "juryStable": true
+        },
+        {
+          "b0": 0.999643,
+          "b1": -1.998472,
+          "b2": 0.998891,
+          "a1": -1.998472,
+          "a2": 0.998534,
+          "juryStable": true
+        },
+        {
+          "b0": 1.001601,
+          "b1": -1.97929,
+          "b2": 0.977971,
+          "a1": -1.979325,
+          "a2": 0.979537,
+          "juryStable": true
+        },
+        {
+          "b0": 0.893047,
+          "b1": -0.513093,
+          "b2": 0.205827,
+          "a1": -0.665023,
+          "a2": 0.250803,
+          "juryStable": true
+        }
+      ],
+      "expectedPoints": [
+        {
+          "freqHz": 20,
+          "magnitudeDb": 2.415,
+          "phaseDeg": -8.19
+        },
+        {
+          "freqHz": 25,
+          "magnitudeDb": 2.314,
+          "phaseDeg": -11.5
+        },
+        {
+          "freqHz": 31.5,
+          "magnitudeDb": 1.891,
+          "phaseDeg": -18.56
+        },
+        {
+          "freqHz": 40,
+          "magnitudeDb": -3.736,
+          "phaseDeg": -20.93
+        },
+        {
+          "freqHz": 50,
+          "magnitudeDb": 0.906,
+          "phaseDeg": -3.74
+        },
+        {
+          "freqHz": 63,
+          "magnitudeDb": -1.8,
+          "phaseDeg": 17.43
+        },
+        {
+          "freqHz": 80,
+          "magnitudeDb": 1.694,
+          "phaseDeg": 3.58
+        },
+        {
+          "freqHz": 100,
+          "magnitudeDb": 1.548,
+          "phaseDeg": -3.11
+        },
+        {
+          "freqHz": 125,
+          "magnitudeDb": 1.084,
+          "phaseDeg": -6.05
+        },
+        {
+          "freqHz": 160,
+          "magnitudeDb": 0.571,
+          "phaseDeg": -6.42
+        },
+        {
+          "freqHz": 200,
+          "magnitudeDb": 0.27,
+          "phaseDeg": -5.45
+        },
+        {
+          "freqHz": 250,
+          "magnitudeDb": 0.116,
+          "phaseDeg": -4.3
+        },
+        {
+          "freqHz": 315,
+          "magnitudeDb": 0.045,
+          "phaseDeg": -3.33
+        },
+        {
+          "freqHz": 400,
+          "magnitudeDb": 0.016,
+          "phaseDeg": -2.62
+        },
+        {
+          "freqHz": 500,
+          "magnitudeDb": 0.006,
+          "phaseDeg": -2.17
+        },
+        {
+          "freqHz": 630,
+          "magnitudeDb": 0.002,
+          "phaseDeg": -1.87
+        },
+        {
+          "freqHz": 800,
+          "magnitudeDb": 0,
+          "phaseDeg": -1.7
+        },
+        {
+          "freqHz": 1000,
+          "magnitudeDb": 0,
+          "phaseDeg": -1.64
+        },
+        {
+          "freqHz": 1250,
+          "magnitudeDb": -0.001,
+          "phaseDeg": -1.68
+        },
+        {
+          "freqHz": 1600,
+          "magnitudeDb": -0.002,
+          "phaseDeg": -1.83
+        },
+        {
+          "freqHz": 2000,
+          "magnitudeDb": -0.004,
+          "phaseDeg": -2.08
+        },
+        {
+          "freqHz": 2500,
+          "magnitudeDb": -0.01,
+          "phaseDeg": -2.48
+        },
+        {
+          "freqHz": 3150,
+          "magnitudeDb": -0.026,
+          "phaseDeg": -3.08
+        },
+        {
+          "freqHz": 4000,
+          "magnitudeDb": -0.067,
+          "phaseDeg": -3.97
+        },
+        {
+          "freqHz": 5000,
+          "magnitudeDb": -0.161,
+          "phaseDeg": -5.1
+        },
+        {
+          "freqHz": 6300,
+          "magnitudeDb": -0.373,
+          "phaseDeg": -6.39
+        },
+        {
+          "freqHz": 8000,
+          "magnitudeDb": -0.75,
+          "phaseDeg": -7.08
+        },
+        {
+          "freqHz": 10000,
+          "magnitudeDb": -1.135,
+          "phaseDeg": -6.31
+        },
+        {
+          "freqHz": 12500,
+          "magnitudeDb": -1.381,
+          "phaseDeg": -4.56
+        },
+        {
+          "freqHz": 16000,
+          "magnitudeDb": -1.482,
+          "phaseDeg": -2.59
+        },
+        {
+          "freqHz": 20000,
+          "magnitudeDb": -1.499,
+          "phaseDeg": -1.12
+        }
+      ]
+    }
+  ]
+}

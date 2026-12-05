@@ -103,11 +103,11 @@ export const SpatialAuditionLab: React.FC<SpatialAuditionLabProps> = ({
   onDetentClick
 }) => {
   const analyzerCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const energyDbRef = useRef<HTMLSpanElement | null>(null);
 
   const [isPlaying, setIsPlaying] = useState(() => getSharedAudioEngine().getIsPlaying());
   const [visualizerMode, setVisualizerMode] = useState<VisualizerMode>('spectrum');
   const [volume, setVolume] = useState(0.72);
-  const [energyDb, setEnergyDb] = useState(-52);
   const [sampleRate, setSampleRate] = useState(48000);
 
   const roomSim = useMemo(
@@ -233,7 +233,9 @@ export const SpatialAuditionLab: React.FC<SpatialAuditionLabProps> = ({
       if (now - lastUiTick > 140) {
         lastUiTick = now;
         const db = telemetry.active ? Math.round(-46 + telemetry.energy * 44) : -54;
-        setEnergyDb(db);
+        if (energyDbRef.current) {
+          energyDbRef.current.textContent = `${db} dBFS`;
+        }
       }
 
       const isLight = themeRef.current === 'alabaster';
@@ -583,7 +585,7 @@ export const SpatialAuditionLab: React.FC<SpatialAuditionLabProps> = ({
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* LEFT: Dual-Mode Visualizer & Reference Stem Console */}
           <div className="surface-stage relative flex flex-col justify-between overflow-hidden rounded-2xl border border-hairline shadow-[var(--shadow-ambient)] lg:col-span-7">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline bg-[var(--bg-glass)] px-5 py-3.5 backdrop-blur-md">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline bg-[var(--bg-primary)] px-5 py-3.5">
               <div className="flex items-center gap-2.5 font-mono-tech text-[10px] tracking-[0.16em] uppercase">
                 <Radio
                   className={`h-3.5 w-3.5 ${
@@ -665,7 +667,7 @@ export const SpatialAuditionLab: React.FC<SpatialAuditionLabProps> = ({
               <canvas ref={analyzerCanvasRef} className="h-full w-full" />
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-4 border-t border-hairline bg-[var(--bg-glass)] px-5 py-4 backdrop-blur-md">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-t border-hairline bg-[var(--bg-primary)] px-5 py-4">
               <button
                 type="button"
                 id="audition-play-btn"
@@ -687,7 +689,7 @@ export const SpatialAuditionLab: React.FC<SpatialAuditionLabProps> = ({
                   <span className="h-3 w-px bg-[var(--border-strong)]" />
                   <span className="inline-flex items-center gap-1 text-[var(--text-primary)]">
                     <Activity className="h-3 w-3 text-[var(--accent-vermilion)]" />
-                    {energyDb} dBFS
+                    <span ref={energyDbRef}>-52 dBFS</span>
                   </span>
                 </div>
 

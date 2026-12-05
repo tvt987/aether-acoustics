@@ -98,19 +98,18 @@ export const HardwareCompareDrawer: React.FC<HardwareCompareDrawerProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[80] flex justify-end bg-black/70 backdrop-blur-sm"
+      className="fixed inset-0 z-[80] flex justify-end bg-black/75"
       role="dialog"
       aria-modal="true"
       aria-label={copy.title}
       onClick={onClose}
     >
       <div
-        data-lenis-prevent
         onClick={(e) => e.stopPropagation()}
-        className="surface-primary flex h-full w-full max-w-5xl flex-col overflow-hidden border-l border-hairline shadow-2xl"
+        className="scroll-contain surface-primary flex h-full w-full max-w-5xl flex-col overflow-hidden border-l border-hairline shadow-2xl"
       >
         {/* Sticky Drawer Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline bg-[var(--bg-glass)] px-5 py-4 backdrop-blur-xl sm:px-8">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline bg-[var(--bg-primary)] px-5 py-4 sm:px-8">
           <div className="flex items-center gap-3">
             <Columns3 className="h-4 w-4 text-[var(--accent-vermilion)]" />
             <div>

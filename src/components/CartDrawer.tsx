@@ -93,16 +93,15 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[75] flex justify-end bg-black/65 backdrop-blur-sm"
+      className="fixed inset-0 z-[75] flex justify-end bg-black/75"
       role="dialog"
       aria-modal="true"
       aria-label={copy.title}
       onClick={onClose}
     >
       <div
-        data-lenis-prevent
         onClick={(e) => e.stopPropagation()}
-        className="surface-primary flex h-full w-full max-w-md flex-col border-l border-hairline shadow-2xl"
+        className="scroll-contain surface-primary flex h-full w-full max-w-md flex-col border-l border-hairline shadow-2xl"
       >
         {/* Top Drawer Bar */}
         <div className="flex items-center justify-between border-b border-hairline px-6 py-4">

@@ -83,7 +83,6 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('vietqr');
   const [settlementMode, setSettlementMode] = useState<VietQrSettlementMode>('deposit');
-  const [qrImgFailed, setQrImgFailed] = useState(false);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [shipping, setShipping] = useState<ShippingDetails>(EMPTY_SHIPPING);
   const [payment, setPayment] = useState<PaymentDetails>(EMPTY_PAYMENT);
@@ -116,17 +115,12 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       setStep(1);
       setPaymentMethod('vietqr');
       setSettlementMode('deposit');
-      setQrImgFailed(false);
       setCopiedField(null);
       setErrors({});
       setCardFlipped(false);
       setCertificate(null);
     }
   }, [open]);
-
-  useEffect(() => {
-    setQrImgFailed(false);
-  }, [vietQrPayload.qrImageUrl]);
 
   useEffect(() => {
     if (!open) return;
@@ -265,19 +259,18 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[85] flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-[85] flex items-center justify-center bg-black/80 p-4"
       role="dialog"
       aria-modal="true"
       aria-label={copy.title}
       onClick={onClose}
     >
       <div
-        data-lenis-prevent
         onClick={(e) => e.stopPropagation()}
-        className="surface-primary relative max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-hairline shadow-2xl"
+        className="scroll-contain surface-primary relative max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-hairline shadow-2xl"
       >
         {/* Top Modal Header + 3-Step Bar */}
-        <div className="sticky top-0 z-20 border-b border-hairline bg-[var(--bg-glass)] px-6 py-5 backdrop-blur-xl sm:px-8">
+        <div className="sticky top-0 z-20 border-b border-hairline bg-[var(--bg-primary)] px-6 py-5 sm:px-8">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <Lock className="h-4 w-4 text-[var(--accent-brass)]" />
@@ -557,43 +550,31 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   <div className="grid grid-cols-1 items-center gap-5 rounded-2xl border border-[var(--accent-brass)]/45 bg-[var(--bg-card)] p-5 sm:grid-cols-12">
                     <div className="flex flex-col items-center sm:col-span-5">
                       <div className="w-full max-w-[230px] overflow-hidden rounded-2xl border border-hairline bg-white p-2.5 shadow-lg">
-                        {!qrImgFailed ? (
-                          <img
+                        <div className="flex flex-col items-center p-2">
+                          <svg
                             id="mbbank-vietqr-img"
-                            src={vietQrPayload.qrImageUrl}
-                            alt={`MBBank VietQR ${vietQrPayload.bankBin} ${vietQrPayload.accountNumber} ${vietQrPayload.accountHolder}`}
-                            loading="eager"
-                            decoding="async"
-                            referrerPolicy="no-referrer"
-                            onError={() => setQrImgFailed(true)}
-                            className="h-auto w-full rounded-xl object-contain"
-                          />
-                        ) : (
-                          <div className="flex flex-col items-center p-2">
-                            <svg
-                              viewBox={`0 0 ${fallbackQrMatrix.length} ${fallbackQrMatrix.length}`}
-                              className="h-44 w-44"
-                              role="img"
-                              aria-label="MBBank VietQR Fallback Matrix"
-                            >
-                              <rect
-                                width={fallbackQrMatrix.length}
-                                height={fallbackQrMatrix.length}
-                                fill="#ffffff"
-                              />
-                              {fallbackQrMatrix.map((row, r) =>
-                                row.map((filled, c) =>
-                                  filled ? (
-                                    <rect key={`${r}-${c}`} x={c} y={r} width="1" height="1" fill="#0b0b0d" />
-                                  ) : null
-                                )
-                              )}
-                            </svg>
-                            <span className="font-mono-tech mt-2 text-[9px] font-semibold text-[#0b0b0d]">
-                              MBBank · 0325456574
-                            </span>
-                          </div>
-                        )}
+                            viewBox={`0 0 ${fallbackQrMatrix.length} ${fallbackQrMatrix.length}`}
+                            className="h-44 w-44"
+                            role="img"
+                            aria-label={`MBBank VietQR ${vietQrPayload.bankBin} ${vietQrPayload.accountNumber} ${vietQrPayload.accountHolder}`}
+                          >
+                            <rect
+                              width={fallbackQrMatrix.length}
+                              height={fallbackQrMatrix.length}
+                              fill="#ffffff"
+                            />
+                            {fallbackQrMatrix.map((row, r) =>
+                              row.map((filled, c) =>
+                                filled ? (
+                                  <rect key={`${r}-${c}`} x={c} y={r} width="1" height="1" fill="#0b0b0d" />
+                                ) : null
+                              )
+                            )}
+                          </svg>
+                          <span className="font-mono-tech mt-2 text-[9px] font-semibold text-[#0b0b0d]">
+                            MBBank · 0325456574
+                          </span>
+                        </div>
                       </div>
                       <span className="font-mono-tech mt-2 text-[9px] tracking-[0.16em] text-[var(--text-muted)] uppercase">
                         NAPAS 24/7 · VIETQR COMPACT2

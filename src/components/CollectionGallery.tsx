@@ -219,7 +219,7 @@ export const CollectionGallery: React.FC<CollectionGalleryProps> = ({
 
                     <div className="flex items-center gap-2">
                       {product.badgeEn && (
-                        <span className="font-mono-tech rounded-full border border-hairline bg-[var(--bg-glass)] px-2.5 py-0.5 text-[9px] font-semibold tracking-[0.16em] text-[var(--accent-brass)] uppercase backdrop-blur-sm">
+                        <span className="font-mono-tech rounded-full border border-hairline bg-[var(--bg-primary)] px-2.5 py-0.5 text-[9px] font-semibold tracking-[0.16em] text-[var(--accent-brass)] uppercase">
                           {locale === 'en' ? product.badgeEn : product.badgeVi}
                         </span>
                       )}

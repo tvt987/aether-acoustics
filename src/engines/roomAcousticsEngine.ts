@@ -271,7 +271,8 @@ function clamp(v: number, min: number, max: number): number {
 
 function roundTo(v: number, decimals: number): number {
   const factor = Math.pow(10, decimals);
-  return Math.round(v * factor) / factor;
+  const rounded = ((v < 0 ? -1 : 1) * Math.round(Math.abs(v) * factor)) / factor;
+  return Object.is(rounded, -0) ? 0 : rounded;
 }
 
 export function sanitizeRoomAcousticsInput(input: RoomAcousticsInput): RoomAcousticsInput {
@@ -548,7 +549,14 @@ export function computeRoomStandingWaveModes(
     }
   }
 
-  raw.sort((a, b) => a.freqHz - b.freqHz || a.order - b.order);
+  raw.sort(
+    (a, b) =>
+      a.freqHz - b.freqHz ||
+      a.order - b.order ||
+      b.nx - a.nx ||
+      b.ny - a.ny ||
+      b.nz - a.nz
+  );
 
   return raw.map((mode, idx) => {
     // Count degenerate/closely spaced neighboring modes within +/- 4% frequency ratio
@@ -608,10 +616,28 @@ export function generateAutoCorrectionEqFilters(
     .sort((a, b) => {
       const scoreA = a.excessDb + (a.type === 'axial' ? 1.8 : 0);
       const scoreB = b.excessDb + (b.type === 'axial' ? 1.8 : 0);
-      return scoreB - scoreA || a.freqHz - b.freqHz;
+      return (
+        scoreB - scoreA ||
+        a.freqHz - b.freqHz ||
+        b.nx - a.nx ||
+        b.ny - a.ny ||
+        b.nz - a.nz
+      );
     });
 
-  const pool = candidates.length >= 3 ? candidates : modes.slice().sort((a, b) => b.excessDb - a.excessDb);
+  const pool =
+    candidates.length >= 3
+      ? candidates
+      : modes
+          .slice()
+          .sort(
+            (a, b) =>
+              b.excessDb - a.excessDb ||
+              a.freqHz - b.freqHz ||
+              b.nx - a.nx ||
+              b.ny - a.ny ||
+              b.nz - a.nz
+          );
   const selected: StandingWaveMode[] = [];
 
   for (const candidate of pool) {
@@ -637,7 +663,9 @@ export function generateAutoCorrectionEqFilters(
     }
   }
 
-  selected.sort((a, b) => a.freqHz - b.freqHz);
+  selected.sort(
+    (a, b) => a.freqHz - b.freqHz || b.nx - a.nx || b.ny - a.ny || b.nz - a.nz
+  );
 
   return selected.map((mode, idx) => {
     const cutDb = -roundTo(clamp(mode.excessDb * 0.68, 2.0, 9.5), 1);
@@ -819,7 +847,14 @@ export function analyzeRoomAcoustics(rawInput: RoomAcousticsInput): RoomAcoustic
 
   const topModes = modes
     .slice()
-    .sort((a, b) => b.excessDb - a.excessDb || a.freqHz - b.freqHz)
+    .sort(
+      (a, b) =>
+        b.excessDb - a.excessDb ||
+        a.freqHz - b.freqHz ||
+        b.nx - a.nx ||
+        b.ny - a.ny ||
+        b.nz - a.nz
+    )
     .slice(0, 10);
 
   const autoEqFilters = generateAutoCorrectionEqFilters(modes, schroederFreqHz);

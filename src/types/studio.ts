@@ -1,6 +1,7 @@
 export type CameraPresetId = 'hero' | 'crown' | 'core' | 'pedestal' | 'exploded';
 export type StudioLightingMoodId = 'obsidian' | 'daylight' | 'amber' | 'blueprint';
+export type StudioLightingMood = 'sanctuary' | 'daylight';
 
-export type HeroStageModeId = 'chamber' | 'sculpture' | 'exploded';
-export type ChamberCameraViewId = 'overview' | 'listener' | 'top';
+export type HeroStageModeId = 'sanctuary' | 'daylight' | 'cutaway' | 'modes' | 'treated';
+export type ChamberCameraViewId = 'overview' | 'listener' | 'top' | 'cutaway';
 export type ChamberInteractionModeId = 'move' | 'treat';
