@@ -172,7 +172,8 @@ export function buildPrecisionAetherOneMonitor(
   titaniumPbr: PbrStack,
   fabricPbr: PbrStack,
   registry: DisposableRegistry,
-  labelPrefix: string
+  labelPrefix: string,
+  sharedGrilleTex?: THREE.CanvasTexture
 ): AetherOneMonitorRig {
   const root = new THREE.Group();
   root.name = `${labelPrefix}-monitor`;
@@ -240,7 +241,7 @@ export function buildPrecisionAetherOneMonitor(
     })
   );
 
-  const grilleTex = createWaveguideGrilleTexture(registry);
+  const grilleTex = sharedGrilleTex ?? createWaveguideGrilleTexture(registry);
   const grilleMat = registry.track(
     new THREE.MeshStandardMaterial({
       map: grilleTex,
@@ -295,10 +296,10 @@ export function buildPrecisionAetherOneMonitor(
   crownMesh.userData.inspectLabel = `${labelPrefix} · Diffraction-Free Chamfered Waveguide Crown`;
   root.add(crownMesh);
 
-  // 4. Curved Laser-Engraved Spec Badge
+  // 4. Curved Laser-Engraved Spec Badge (256x96 fast canvas, 0 big_tex)
   const plateCanvas = document.createElement('canvas');
-  plateCanvas.width = 512;
-  plateCanvas.height = 192;
+  plateCanvas.width = 256;
+  plateCanvas.height = 96;
   paintLaserSpecPlateCanvas(plateCanvas, engravingText, finishId);
   const plateTexture = registry.track(new THREE.CanvasTexture(plateCanvas));
   plateTexture.colorSpace = THREE.SRGBColorSpace;
@@ -738,6 +739,58 @@ export interface SanctuaryTreatmentRig {
   readonly wallMaterial: THREE.MeshStandardMaterial;
   readonly sconceMaterial: THREE.MeshBasicMaterial;
   updateTreatmentProgress(progress: number): void;
+  setTreatmentForceVisible(visible: boolean): void;
+}
+
+export interface SanctuaryAuxStageMeshes {
+  readonly backdropDome: THREE.Mesh;
+  readonly pucksInstanced: THREE.InstancedMesh;
+  readonly waveMesh: THREE.Mesh;
+  readonly rayMesh: THREE.Mesh;
+}
+
+export function createSanctuaryAuxStageMeshes(
+  registry: DisposableRegistry,
+  backdropMat: THREE.ShaderMaterial,
+  waveMat: THREE.ShaderMaterial,
+  rayMat: THREE.ShaderMaterial,
+  isSoftware = false
+): SanctuaryAuxStageMeshes {
+  const backdropGeo = registry.track(
+    new THREE.SphereGeometry(22, isSoftware ? 20 : 28, isSoftware ? 12 : 18)
+  );
+  const backdropDome = new THREE.Mesh(backdropGeo, backdropMat);
+  backdropDome.frustumCulled = false;
+
+  const puckGeo = registry.track(new THREE.CylinderGeometry(0.026, 0.032, 0.02, 16));
+  const puckMat = registry.track(
+    new THREE.MeshStandardMaterial({
+      color: '#d4a86a',
+      metalness: 0.92,
+      roughness: 0.22
+    })
+  );
+  const pucksInstanced = new THREE.InstancedMesh(puckGeo, puckMat, 8);
+  pucksInstanced.frustumCulled = false;
+
+  const waveGeo = registry.track(
+    new THREE.PlaneGeometry(4.72, 6.28, isSoftware ? 22 : 34, isSoftware ? 28 : 42)
+  );
+  waveGeo.rotateX(-Math.PI / 2);
+  const waveMesh = new THREE.Mesh(waveGeo, waveMat);
+  waveMesh.position.set(0, 0.012, 0);
+  waveMesh.frustumCulled = false;
+
+  const initialRayGeo = registry.track(new THREE.BufferGeometry());
+  const rayMesh = new THREE.Mesh(initialRayGeo, rayMat);
+  rayMesh.frustumCulled = false;
+
+  return {
+    backdropDome,
+    pucksInstanced,
+    waveMesh,
+    rayMesh
+  };
 }
 
 interface TransformTarget {
@@ -923,8 +976,29 @@ export function buildSanctuaryArchitectureAndTreatment(
   group.add(cloudsInstanced);
 
   let lastProgress = -1;
+  let forceVisible = false;
+
+  const setTreatmentForceVisible = (visible: boolean): void => {
+    forceVisible = visible;
+    if (visible) {
+      qrdInstanced.visible = true;
+      trapsInstanced.visible = true;
+      cloudsInstanced.visible = true;
+    } else {
+      lastProgress = -1;
+    }
+  };
+
   const updateTreatmentProgress = (rawProgress: number): void => {
     const p = Math.min(1, Math.max(0, rawProgress));
+    const show = forceVisible || p > 0.005;
+    qrdInstanced.visible = show;
+    trapsInstanced.visible = show;
+    cloudsInstanced.visible = show;
+    if (!show) {
+      lastProgress = 0;
+      return;
+    }
     if (Math.abs(p - lastProgress) < 0.002) return;
     lastProgress = p;
 
@@ -942,7 +1016,6 @@ export function buildSanctuaryArchitectureAndTreatment(
 
     for (let i = 0; i < trapTargets.length; i++) {
       const t = trapTargets[i];
-      // Grounded rise from y = 0.000m upward so traps never float mid-air during animation!
       const sy = t.scale.y * ease;
       dummy.position.set(t.pos.x, t.pos.y * ease, t.pos.z);
       dummy.rotation.set(0, t.rotY, 0);
@@ -972,6 +1045,7 @@ export function buildSanctuaryArchitectureAndTreatment(
     nordicQrdMaterial,
     wallMaterial: wallDarkMat,
     sconceMaterial: sconceMat,
-    updateTreatmentProgress
+    updateTreatmentProgress,
+    setTreatmentForceVisible
   };
 }

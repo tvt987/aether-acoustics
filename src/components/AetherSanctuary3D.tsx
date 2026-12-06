@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { memo, useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { FINISH_OPTIONS, type FinishId } from '../data/catalog';
 import {
@@ -19,7 +19,8 @@ import {
   buildPrecisionAetherOneMonitor,
   buildReferenceDacCredenza,
   buildSanctuaryArchitectureAndTreatment,
-  buildSculptedSweetSpotLoungeChair
+  buildSculptedSweetSpotLoungeChair,
+  createSanctuaryAuxStageMeshes
 } from '../graphics/sanctuaryGeometryBuilders';
 import {
   DisposableRegistry,
@@ -27,6 +28,7 @@ import {
   createDualSanctuaryPmrem,
   createGrade5TitaniumPbrStack,
   createTimberPbrStack,
+  createWaveguideGrilleTexture,
   paintLaserSpecPlateCanvas
 } from '../graphics/sanctuaryPbrAndPmrem';
 import { ClientPerfTelemetryGuard } from '../telemetry/clientPerfTelemetryGuard';
@@ -89,6 +91,67 @@ const CARDAS_RIGHT_SPK: Vec3 = { x: 1.32, y: 0.98, z: -1.78 };
 const DEFAULT_LISTENER: Vec3 = { x: 0.18, y: 1.05, z: 1.08 };
 const CARDAS_LISTENER: Vec3 = { x: 0.0, y: 1.05, z: 0.88 };
 
+const SOFTWARE_GPU_RE =
+  /swiftshader|llvmpipe|softpipe|mesa\s+offscreen|microsoft\s+basic\s+render|virtualbox|vmware|swrast/i;
+const INTEGRATED_GPU_RE =
+  /intel|iris|uhd|vega|radeon\s+graphics|apple\s+m/i;
+
+const DPR_STEPS = [1.5, 1.25, 1.0, 0.85] as const;
+
+interface GpuHardwareProfile {
+  isSoftware: boolean;
+  maxDpr: number;
+}
+
+let cachedGpuProfile: GpuHardwareProfile | null = null;
+
+function classifyGlStrings(rendererStr: string, vendorStr: string): GpuHardwareProfile {
+  const combined = `${rendererStr} ${vendorStr}`;
+  if (SOFTWARE_GPU_RE.test(combined)) {
+    return { isSoftware: true, maxDpr: 0.85 };
+  }
+  if (INTEGRATED_GPU_RE.test(combined)) {
+    return { isSoftware: false, maxDpr: 1.25 };
+  }
+  return { isSoftware: false, maxDpr: 1.5 };
+}
+
+function probeGpuProfile(): GpuHardwareProfile {
+  if (cachedGpuProfile) return cachedGpuProfile;
+  if (typeof document === 'undefined') {
+    return { isSoftware: true, maxDpr: 0.85 };
+  }
+  try {
+    const probe = document.createElement('canvas');
+    probe.width = 1;
+    probe.height = 1;
+    const gl =
+      (probe.getContext('webgl2', { powerPreference: 'high-performance' }) as
+        | WebGL2RenderingContext
+        | null) ??
+      (probe.getContext('webgl', { powerPreference: 'high-performance' }) as
+        | WebGLRenderingContext
+        | null);
+    if (!gl) {
+      cachedGpuProfile = { isSoftware: true, maxDpr: 0.85 };
+      return cachedGpuProfile;
+    }
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const rendererStr = dbg
+      ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) ?? '')
+      : String(gl.getParameter(gl.RENDERER) ?? '');
+    const vendorStr = dbg
+      ? String(gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL) ?? '')
+      : String(gl.getParameter(gl.VENDOR) ?? '');
+    cachedGpuProfile = classifyGlStrings(rendererStr, vendorStr);
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return cachedGpuProfile;
+  } catch {
+    cachedGpuProfile = { isSoftware: false, maxDpr: 1.25 };
+    return cachedGpuProfile;
+  }
+}
+
 function collectCustomShaderAndTextureStats(scene: THREE.Scene): {
   shaders: string[];
   pbrCount: number;
@@ -125,7 +188,7 @@ function collectCustomShaderAndTextureStats(scene: THREE.Scene): {
   };
 }
 
-export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
+export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = memo(function AetherSanctuary3D({
   stageMode,
   lightingMood,
   finishId,
@@ -138,7 +201,7 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
   onZoomOffsetChange,
   fpsPillTargetRef,
   hoverReadoutTargetRef
-}) => {
+}) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const stateRef = useRef({
     stageMode,
@@ -172,7 +235,7 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
 
   useEffect(() => {
     rebuildRaysRef.current?.();
-  }, [wallTreatment, sweetSpotLocked]);
+  }, [wallTreatment, sweetSpotLocked, modeFreqHz]);
 
   useEffect(() => {
     updateAppearanceRef.current?.();
@@ -182,11 +245,12 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
     const container = containerRef.current;
     if (!container) return;
 
+    const probed = probeGpuProfile();
     const registry = new DisposableRegistry();
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: true,
+        antialias: !probed.isSoftware,
         alpha: false,
         powerPreference: 'high-performance',
         preserveDrawingBuffer: false
@@ -198,15 +262,25 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     const gl = renderer.getContext() as WebGL2RenderingContext;
-    const isWebGL2 = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
-    const dbg = gl?.getExtension?.('WEBGL_debug_renderer_info');
-    const unmaskedRenderer = dbg && gl ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '') : '';
-    const isSoftware = /swiftshader|llvmpipe|software|basic render/i.test(unmaskedRenderer);
+    const isWebGL2 =
+      typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
+    let gpuProfile = probed;
+    try {
+      const dbg = gl?.getExtension?.('WEBGL_debug_renderer_info');
+      const rStr = dbg && gl ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '') : '';
+      const vStr = dbg && gl ? String(gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL) || '') : '';
+      gpuProfile = classifyGlStrings(rStr, vStr);
+    } catch {
+      // Keep probed profile
+    }
+    const isSoftware = gpuProfile.isSoftware;
+    const maxHardwareDpr = gpuProfile.maxDpr;
 
     renderer.toneMappingExposure = 1.08;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = isSoftware ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
 
     const canvas = renderer.domElement;
     canvas.style.width = '100%';
@@ -216,7 +290,7 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
     container.replaceChildren(canvas);
 
     const perfGuard = new ClientPerfTelemetryGuard({
-      skipFirstN: 5,
+      skipFirstN: 2,
       windowSize: 16,
       domUpdateStride: 2,
       tierLabel: isSoftware ? 'SW' : 'GPU'
@@ -229,7 +303,7 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
     const camera = new THREE.PerspectiveCamera(40, 16 / 10, 0.12, 60);
 
     // Pre-bake both Tokyo Sanctuary & Nordic Daylight Noon PMREM targets once (0 runtime rebuilds)
-    const { sanctuaryTex, daylightTex } = createDualSanctuaryPmrem(renderer, registry);
+    const { sanctuaryTex, daylightTex } = createDualSanctuaryPmrem(renderer, registry, isSoftware);
     let activeEnvMood: StudioLightingMood | null = null;
 
     // 3-Point Architectural Lighting Rig — STRICTLY 0 PointLights!
@@ -255,19 +329,25 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
     rimLight.castShadow = false;
     scene.add(rimLight);
 
-    // Enclosing Radial Cove Backdrop Dome (SanctuaryBackdropCoveGLSL)
-    const backdropGeo = registry.track(new THREE.SphereGeometry(22, 32, 20));
     const backdropMat = registry.track(createSanctuaryBackdropMaterial());
-    const backdropDome = new THREE.Mesh(backdropGeo, backdropMat);
-    backdropDome.frustumCulled = false;
+    const waveMat = registry.track(createAcousticWavefrontMaterial());
+    const rayMat = registry.track(createRayBounceRibbonMaterial());
+    const { backdropDome, pucksInstanced, waveMesh, rayMesh } = createSanctuaryAuxStageMeshes(
+      registry,
+      backdropMat,
+      waveMat,
+      rayMat,
+      isSoftware
+    );
     scene.add(backdropDome);
 
-    // Procedural Tokyo/Nordic PBR Texture Foundry (>= 14 textures, bounded normalStrength <= 0.58)
-    const smokedOakPbr = createTimberPbrStack('smoked-oak', registry, 2.6, 2.6);
-    const cedarWalnutPbr = createTimberPbrStack('cedar-walnut', registry, 2.2, 2.2);
-    const nordicOakPbr = createTimberPbrStack('nordic-oak', registry, 1.8, 1.8);
-    const titaniumPbr = createGrade5TitaniumPbrStack(registry, 2.0, 2.0);
-    const fabricPbr = createAcousticFabricPbrStack(registry, 4.0, 4.0);
+    // Procedural Tokyo/Nordic PBR Texture Foundry (128px on SwiftShader, 192px on GPU)
+    const smokedOakPbr = createTimberPbrStack('smoked-oak', registry, 2.6, 2.6, isSoftware);
+    const cedarWalnutPbr = createTimberPbrStack('cedar-walnut', registry, 2.2, 2.2, isSoftware);
+    const nordicOakPbr = createTimberPbrStack('nordic-oak', registry, 1.8, 1.8, isSoftware);
+    const titaniumPbr = createGrade5TitaniumPbrStack(registry, 2.0, 2.0, isSoftware);
+    const fabricPbr = createAcousticFabricPbrStack(registry, 4.0, 4.0, isSoftware);
+    const sharedGrilleTex = createWaveguideGrilleTexture(registry, isSoftware);
 
     const floorTimberMat = registry.track(
       createAcousticTimberCoveMaterial(smokedOakPbr, {
@@ -301,7 +381,6 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
     );
     scene.add(roomRig.group);
 
-    // Twin Grade-5 Titanium AETHER ONE Reference Floorstanders + Credenza + Sweet-Spot Lounge Chair
     const initState = stateRef.current;
     const leftMonitor = buildPrecisionAetherOneMonitor(
       initState.finishId,
@@ -309,7 +388,8 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
       titaniumPbr,
       fabricPbr,
       registry,
-      'Left Ch'
+      'Left Ch',
+      sharedGrilleTex
     );
     const rightMonitor = buildPrecisionAetherOneMonitor(
       initState.finishId,
@@ -317,22 +397,11 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
       titaniumPbr,
       fabricPbr,
       registry,
-      'Right Ch'
+      'Right Ch',
+      sharedGrilleTex
     );
     scene.add(leftMonitor.root);
     scene.add(rightMonitor.root);
-
-    // 8 Milled Brass/Titanium Floor Isolation Pucks under both speakers (InstancedMesh, y = 0.000m)
-    const puckGeo = registry.track(new THREE.CylinderGeometry(0.026, 0.032, 0.02, 20));
-    const puckMat = registry.track(
-      new THREE.MeshStandardMaterial({
-        color: '#d4a86a',
-        metalness: 0.92,
-        roughness: 0.22
-      })
-    );
-    const pucksInstanced = new THREE.InstancedMesh(puckGeo, puckMat, 8);
-    pucksInstanced.frustumCulled = false;
     scene.add(pucksInstanced);
 
     const credenza = buildReferenceDacCredenza(smokedOakPbr, titaniumPbr, registry);
@@ -349,110 +418,152 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
     loungeChair.rotation.y = Math.PI + 0.08;
     scene.add(loungeChair);
 
-    // Volumetric Helmholtz Standing-Wave Floor Heatmap (AcousticWavefrontModeGLSL)
-    const waveGeo = registry.track(new THREE.PlaneGeometry(4.72, 6.28, 38, 48));
-    waveGeo.rotateX(-Math.PI / 2);
-    const waveMat = registry.track(createAcousticWavefrontMaterial());
-    const waveMesh = new THREE.Mesh(waveGeo, waveMat);
-    waveMesh.position.set(0, 0.012, 0);
-    waveMesh.frustumCulled = false;
     scene.add(waveMesh);
-
-    // Batched Direct + 1st/2nd-Order SBIR Ray-Bounce Ribbons (RayBounceRibbonGLSL, 1 draw call)
-    const rayMat = registry.track(createRayBounceRibbonMaterial());
-    let activeRayGeo: THREE.BufferGeometry = new THREE.BufferGeometry();
-    const rayMesh = new THREE.Mesh(activeRayGeo, rayMat);
-    rayMesh.frustumCulled = false;
     scene.add(rayMesh);
 
+    const rayGeoCache = new Map<string, THREE.BufferGeometry>();
     const puckDummy = new THREE.Object3D();
+    let shadowDirty = true;
+    let shadowDebounceTimer = 0;
+    let isMountedReady = false;
+    let lastSpeakerPlacementKey = '';
+
     const syncSpeakerPositionsAndRays = (): void => {
       const st = stateRef.current;
       const lPos = st.sweetSpotLocked ? CARDAS_LEFT_SPK : DEFAULT_LEFT_SPK;
       const rPos = st.sweetSpotLocked ? CARDAS_RIGHT_SPK : DEFAULT_RIGHT_SPK;
       const listPos = st.sweetSpotLocked ? CARDAS_LISTENER : DEFAULT_LISTENER;
 
-      leftMonitor.root.position.set(lPos.x, 0, lPos.z);
-      rightMonitor.root.position.set(rPos.x, 0, rPos.z);
-      leftMonitor.root.rotation.y = Math.atan2(listPos.x - lPos.x, listPos.z - lPos.z);
-      rightMonitor.root.rotation.y = Math.atan2(listPos.x - rPos.x, listPos.z - rPos.z);
+      const placementKey = st.sweetSpotLocked ? 'cardas' : 'default';
+      if (placementKey !== lastSpeakerPlacementKey) {
+        lastSpeakerPlacementKey = placementKey;
+        leftMonitor.root.position.set(lPos.x, 0, lPos.z);
+        rightMonitor.root.position.set(rPos.x, 0, rPos.z);
+        leftMonitor.root.rotation.y = Math.atan2(listPos.x - lPos.x, listPos.z - lPos.z);
+        rightMonitor.root.rotation.y = Math.atan2(listPos.x - rPos.x, listPos.z - rPos.z);
 
-      loungeChair.position.set(listPos.x, 0, listPos.z);
-      loungeChair.rotation.y = Math.PI + (st.sweetSpotLocked ? 0.0 : 0.08);
+        loungeChair.position.set(listPos.x, 0, listPos.z);
+        loungeChair.rotation.y = Math.PI + (st.sweetSpotLocked ? 0.0 : 0.08);
 
-      // Update 8 milled floor isolation pucks under both monitors (y = 0.010m, bottom = 0.000m)
-      let pIdx = 0;
-      for (const spkPos of [lPos, rPos]) {
-        for (const ox of [-0.135, 0.135]) {
-          for (const oz of [-0.155, 0.155]) {
-            puckDummy.position.set(spkPos.x + ox, 0.01, spkPos.z + oz);
-            puckDummy.updateMatrix();
-            pucksInstanced.setMatrixAt(pIdx++, puckDummy.matrix);
+        let pIdx = 0;
+        for (const spkPos of [lPos, rPos]) {
+          for (const ox of [-0.135, 0.135]) {
+            for (const oz of [-0.155, 0.155]) {
+              puckDummy.position.set(spkPos.x + ox, 0.01, spkPos.z + oz);
+              puckDummy.updateMatrix();
+              pucksInstanced.setMatrixAt(pIdx++, puckDummy.matrix);
+            }
           }
         }
+        pucksInstanced.instanceMatrix.needsUpdate = true;
+
+        floorTimberMat.uniforms.uLeftSpkXZ.value.set(lPos.x, lPos.z);
+        floorTimberMat.uniforms.uRightSpkXZ.value.set(rPos.x, rPos.z);
+        floorTimberMat.uniforms.uChairXZ.value.set(listPos.x, listPos.z);
+
+        waveMat.uniforms.uLeftSpk.value.set(lPos.x, lPos.z);
+        waveMat.uniforms.uRightSpk.value.set(rPos.x, rPos.z);
+        waveMat.uniforms.uListenerXZ.value.set(listPos.x, listPos.z);
+
+        if (isMountedReady) {
+          if (shadowDebounceTimer !== 0) window.clearTimeout(shadowDebounceTimer);
+          shadowDebounceTimer = window.setTimeout(() => {
+            shadowDebounceTimer = 0;
+            shadowDirty = true;
+          }, 180);
+        }
       }
-      pucksInstanced.instanceMatrix.needsUpdate = true;
 
-      floorTimberMat.uniforms.uLeftSpkXZ.value.set(lPos.x, lPos.z);
-      floorTimberMat.uniforms.uRightSpkXZ.value.set(rPos.x, rPos.z);
-      floorTimberMat.uniforms.uChairXZ.value.set(listPos.x, listPos.z);
+      const rayKey = `${st.wallTreatment ? 1 : 0}:${st.sweetSpotLocked ? 1 : 0}:${st.modeFreqHz}`;
+      let cachedGeo = rayGeoCache.get(rayKey);
+      if (!cachedGeo) {
+        const walls: WallTreatments = st.wallTreatment
+          ? {
+              front: 'OAK_QRD_DIFFUSER',
+              left: 'OAK_QRD_DIFFUSER',
+              right: 'BROADBAND_ABSORBER',
+              rear: 'CORNER_BASS_TRAP'
+            }
+          : {
+              front: 'BARE_CONCRETE',
+              left: 'BARE_CONCRETE',
+              right: 'BARE_CONCRETE',
+              rear: 'BARE_CONCRETE'
+            };
 
-      waveMat.uniforms.uLeftSpk.value.set(lPos.x, lPos.z);
-      waveMat.uniforms.uRightSpk.value.set(rPos.x, rPos.z);
-      waveMat.uniforms.uListenerXZ.value.set(listPos.x, listPos.z);
+        const traced = traceAcousticRays3D({
+          dimensions: ROOM_DIMS,
+          leftSpeaker: lPos,
+          rightSpeaker: rPos,
+          listener: listPos,
+          walls,
+          modeFreqHz: st.modeFreqHz
+        });
 
-      const walls: WallTreatments = st.wallTreatment
-        ? {
-            front: 'OAK_QRD_DIFFUSER',
-            left: 'OAK_QRD_DIFFUSER',
-            right: 'BROADBAND_ABSORBER',
-            rear: 'CORNER_BASS_TRAP'
-          }
-        : {
-            front: 'BARE_CONCRETE',
-            left: 'BARE_CONCRETE',
-            right: 'BARE_CONCRETE',
-            rear: 'BARE_CONCRETE'
-          };
-
-      const traced = traceAcousticRays3D({
-        dimensions: ROOM_DIMS,
-        leftSpeaker: lPos,
-        rightSpeaker: rPos,
-        listener: listPos,
-        walls,
-        modeFreqHz: st.modeFreqHz
-      });
-
-      const nextGeo = buildBatchedRayRibbonGeometry(traced, 22);
-      rayMesh.geometry = nextGeo;
-      activeRayGeo.dispose();
-      activeRayGeo = nextGeo;
-      shadowDirty = true;
+        cachedGeo = registry.track(buildBatchedRayRibbonGeometry(traced, isSoftware ? 16 : 22));
+        rayGeoCache.set(rayKey, cachedGeo);
+      }
+      if (rayMesh.geometry !== cachedGeo) {
+        rayMesh.geometry = cachedGeo;
+      }
     };
 
-    const syncFinishAndEngraving = (): void => {
+    let lastFinishApplied: FinishId | null = null;
+    let lastPlateKey = '';
+    let plateDebounceTimer = 0;
+
+    const paintPlatesNow = () => {
       const st = stateRef.current;
-      const spec = FINISH_OPTIONS[st.finishId];
+      const key = `${st.finishId}|${st.engravingText}`;
+      if (key === lastPlateKey) return;
+      lastPlateKey = key;
       for (const mon of [leftMonitor, rightMonitor]) {
-        mon.cabinetMaterial.uniforms.uBaseColor.value.set(spec.pbr.bodyColor);
-        mon.cabinetMaterial.uniforms.uAccentColor.value.set(spec.pbr.accentColor);
-        mon.cabinetMaterial.uniforms.uMetalness.value = spec.pbr.metalness;
-        mon.cabinetMaterial.uniforms.uRoughness.value = spec.pbr.roughness;
-        mon.accentMaterial.color.set(spec.pbr.accentColor);
         paintLaserSpecPlateCanvas(mon.plateCanvas, st.engravingText, st.finishId);
         mon.plateTexture.needsUpdate = true;
       }
     };
 
-    let shadowDirty = true;
+    const syncFinishAndEngraving = (): void => {
+      const st = stateRef.current;
+      if (lastFinishApplied !== st.finishId) {
+        lastFinishApplied = st.finishId;
+        const spec = FINISH_OPTIONS[st.finishId];
+        for (const mon of [leftMonitor, rightMonitor]) {
+          mon.cabinetMaterial.uniforms.uBaseColor.value.set(spec.pbr.bodyColor);
+          mon.cabinetMaterial.uniforms.uAccentColor.value.set(spec.pbr.accentColor);
+          mon.cabinetMaterial.uniforms.uMetalness.value = spec.pbr.metalness;
+          mon.cabinetMaterial.uniforms.uRoughness.value = spec.pbr.roughness;
+          mon.accentMaterial.color.set(spec.pbr.accentColor);
+        }
+      }
+      if (!isMountedReady) {
+        paintPlatesNow();
+      } else if (`${st.finishId}|${st.engravingText}` !== lastPlateKey) {
+        if (plateDebounceTimer !== 0) window.clearTimeout(plateDebounceTimer);
+        plateDebounceTimer = window.setTimeout(() => {
+          plateDebounceTimer = 0;
+          paintPlatesNow();
+        }, 150);
+      }
+    };
+
     rebuildRaysRef.current = syncSpeakerPositionsAndRays;
     updateAppearanceRef.current = syncFinishAndEngraving;
     syncSpeakerPositionsAndRays();
+    syncFinishAndEngraving();
 
     const staticAssetStats = collectCustomShaderAndTextureStats(scene);
 
-    // Interactive Orbit & Throttled Hover Inspection
+    // Cached canvas bounds (updated in ResizeObserver + passive scroll/resize — NEVER in pointermove)
+    let cachedRect = { left: 0, top: 0, width: 960, height: 624 };
+    const refreshCachedRect = (): void => {
+      const r = container.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        cachedRect = { left: r.left, top: r.top, width: r.width, height: r.height };
+      }
+    };
+
+    // Interactive Orbit & Throttled Hover Inspection (>= 55ms, skipped during drag)
     let isDragging = false;
     let prevPtrX = 0;
     let prevPtrY = 0;
@@ -461,6 +572,7 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
     const raycaster = new THREE.Raycaster();
     const pointerNdc = new THREE.Vector2();
     let lastHoverRayMs = 0;
+    let lastHoverLabel = '';
 
     const inspectTargets: THREE.Object3D[] = [
       leftMonitor.root,
@@ -472,6 +584,7 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
 
     const onPointerDown = (e: PointerEvent): void => {
       if (e.button !== 0) return;
+      refreshCachedRect();
       isDragging = true;
       prevPtrX = e.clientX;
       prevPtrY = e.clientY;
@@ -483,9 +596,6 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
     };
 
     const onPointerMove = (e: PointerEvent): void => {
-      const rect = canvas.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
-
       if (isDragging) {
         const dx = e.clientX - prevPtrX;
         const dy = e.clientY - prevPtrY;
@@ -497,15 +607,17 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
       }
 
       const now = performance.now();
-      if (now - lastHoverRayMs < 48 || !hoverReadoutTargetRef?.current) return;
+      if (now - lastHoverRayMs < 55 || !hoverReadoutTargetRef?.current) return;
       lastHoverRayMs = now;
+      if (cachedRect.width <= 0 || cachedRect.height <= 0) return;
 
-      pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      pointerNdc.x = ((e.clientX - cachedRect.left) / cachedRect.width) * 2 - 1;
+      pointerNdc.y = -((e.clientY - cachedRect.top) / cachedRect.height) * 2 + 1;
       raycaster.setFromCamera(pointerNdc, camera);
       const hits = raycaster.intersectObjects(inspectTargets, true);
       let label = '';
       for (const hit of hits) {
+        if (!hit.object.visible) continue;
         let cur: THREE.Object3D | null = hit.object;
         while (cur) {
           if (typeof cur.userData?.inspectLabel === 'string') {
@@ -516,7 +628,8 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
         }
         if (label) break;
       }
-      if (label && hoverReadoutTargetRef.current.textContent !== label) {
+      if (label && label !== lastHoverLabel) {
+        lastHoverLabel = label;
         hoverReadoutTargetRef.current.textContent = label;
       }
     };
@@ -533,7 +646,6 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
       }
     };
 
-    // Rule 12: NEVER hijack bare wheel — ONLY zoom when Ctrl/Meta/Alt modifier is held!
     const onWheel = (e: WheelEvent): void => {
       if (!e.ctrlKey && !e.metaKey && !e.altKey) {
         return;
@@ -549,20 +661,27 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
     canvas.addEventListener('pointercancel', stopDragging);
     container.addEventListener('wheel', onWheel, { passive: false });
 
-    // Dirty-guarded ResizeObserver (Rule 9: zero unconditional renderer.setSize in rAF)
+    // Dirty-guarded ResizeObserver + smooth hardware adaptive DPR step-down
     let lastW = 0;
     let lastH = 0;
-    let lastDpr = 0;
+    const nativeInitDpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+    let currentDpr = Math.min(nativeInitDpr, maxHardwareDpr);
+    let lastAppliedDpr = 0;
+    let slowHwFrameStreak = 0;
+    let swFallbackStreak = 0;
+    let effectiveSoftwarePacing = isSoftware;
+
     const syncViewportSize = (): void => {
-      const rect = container.getBoundingClientRect();
-      const w = Math.max(1, Math.round(rect.width));
-      const h = Math.max(1, Math.round(rect.height));
-      const dpr = isSoftware ? 1 : Math.min(window.devicePixelRatio || 1, 2);
-      if (w === lastW && h === lastH && dpr === lastDpr) return;
+      refreshCachedRect();
+      const w = Math.max(1, Math.round(cachedRect.width));
+      const h = Math.max(1, Math.round(cachedRect.height));
+      const nativeDpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+      currentDpr = Math.min(currentDpr, Math.min(nativeDpr, maxHardwareDpr));
+      if (w === lastW && h === lastH && currentDpr === lastAppliedDpr) return;
       lastW = w;
       lastH = h;
-      lastDpr = dpr;
-      renderer.setPixelRatio(dpr);
+      lastAppliedDpr = currentDpr;
+      renderer.setPixelRatio(currentDpr);
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.fov = camera.aspect < 0.95 ? 50 : 40;
@@ -575,6 +694,7 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
       syncViewportSize();
     });
     resizeObserver.observe(container);
+    window.addEventListener('resize', syncViewportSize);
 
     // Camera & Animation Interpolation State
     const initPose = CAMERA_POSES[initState.stageMode];
@@ -584,12 +704,13 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
     const desiredTarget = new THREE.Vector3();
     const camOffset = new THREE.Vector3();
 
-    let daylightAnim = initState.lightingMood === 'daylight' || initState.stageMode === 'daylight' ? 1 : 0;
+    let daylightAnim =
+      initState.lightingMood === 'daylight' || initState.stageMode === 'daylight' ? 1 : 0;
     let cutawayAnim = initState.stageMode === 'cutaway' ? 1 : 0;
     let treatAnim = initState.wallTreatment || initState.stageMode === 'treated' ? 1 : 0;
     let pillBound = Boolean(fpsPillTargetRef?.current);
 
-    // 5-Ray Hero Line-of-Sight Stencil State (Rule 13)
+    // 5-Ray Hero Line-of-Sight Stencil State (Rule 13, cached when camera/mode stationary)
     const losRaycaster = new THREE.Raycaster();
     const losDir = new THREE.Vector3();
     const losTargets = [
@@ -643,36 +764,42 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
       heroLineOfSightClear = heroLineOfSightRatio >= 0.6;
     };
 
-    // WebGL2 Non-Blocking Fence Sync + Off-Screen IO Pause + Scroll-Burst Yield (Wave 14 Anti-Lag)
+    // WebGL2 Non-Blocking Fence Sync + IO Pause + Modal Pause + 220ms Scroll-Burst Yield + 130ms SwiftShader Pacing
     let pendingFence: WebGLSync | null = null;
     let fenceIssuedAt = 0;
+    let fenceDefers = 0;
+    let renderedFramesCount = 0;
     let rafId = 0;
     let timeoutId = 0;
     let disposed = false;
     let isInView = true;
-    let scrollingUntil = 0;
+    let externalPaused = false;
+    let scrollingUntilMs = 0;
     let prevNow = performance.now();
     const startTime = prevNow;
     const sharedAudio = getSharedAudioEngine();
 
+    const isStageRunning = (): boolean => !disposed && !document.hidden && isInView && !externalPaused;
+
     const onScrollBurst = (): void => {
-      scrollingUntil = performance.now() + 120;
+      scrollingUntilMs = performance.now() + 220;
+      refreshCachedRect();
     };
     window.addEventListener('wheel', onScrollBurst, { passive: true });
     window.addEventListener('scroll', onScrollBurst, { passive: true });
 
     const scheduleNext = (warmedUp: boolean): void => {
-      if (disposed || document.hidden || !isInView) {
-        rafId = 0;
+      if (!isStageRunning() || rafId !== 0 || timeoutId !== 0) {
         return;
       }
-      if (isSoftware && warmedUp) {
+      if (effectiveSoftwarePacing && warmedUp) {
+        // Strictly >= 130ms pacing on SwiftShader EVEN DURING HOVER AND DRAG
         timeoutId = window.setTimeout(() => {
           timeoutId = 0;
-          if (!disposed && !document.hidden && isInView) {
+          if (isStageRunning()) {
             rafId = window.requestAnimationFrame(tick);
           }
-        }, 125);
+        }, 130);
       } else {
         rafId = window.requestAnimationFrame(tick);
       }
@@ -680,12 +807,12 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
 
     const syncLoop = (): void => {
       if (disposed) return;
-      const active = !document.hidden && isInView;
+      const active = isStageRunning();
       perfGuard.setPaused(!active);
       if (active) {
         if (!rafId && !timeoutId) {
           prevNow = performance.now();
-          rafId = window.requestAnimationFrame(tick);
+          scheduleNext(perfGuard.getSnapshot().sampleCount >= 2);
         }
       } else {
         if (rafId) {
@@ -702,6 +829,13 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
     const onVisibilityChange = (): void => syncLoop();
     document.addEventListener('visibilitychange', onVisibilityChange);
 
+    const onExternalPause = (evt: Event): void => {
+      const detail = (evt as CustomEvent<{ paused?: boolean }>).detail;
+      externalPaused = Boolean(detail?.paused);
+      syncLoop();
+    };
+    window.addEventListener('tvt:pause-bg-webgl', onExternalPause);
+
     const visibilityObserver =
       typeof IntersectionObserver !== 'undefined'
         ? new IntersectionObserver(
@@ -716,13 +850,13 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
 
     const tick = (now: number): void => {
       rafId = 0;
-      if (disposed || document.hidden || !isInView) return;
+      if (!isStageRunning()) return;
 
       const curSnap = perfGuard.getSnapshot();
       const warmedUp = curSnap.sampleCount >= 2;
 
-      // Yield 100% GPU compositor bandwidth during active mouse-wheel scroll bursts
-      if (warmedUp && now < scrollingUntil) {
+      // 220ms scroll-burst GPU yield
+      if (warmedUp && now < scrollingUntilMs) {
         prevNow = now;
         scheduleNext(true);
         return;
@@ -733,42 +867,80 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
         pillBound = true;
       }
 
-      // Non-blocking GPU fence guard: actually skip rendering while GPU is busy (w/ 160ms wall-clock expiry)
-      if (isWebGL2 && pendingFence) {
-        const status = gl.clientWaitSync(pendingFence, 0, 0);
+      // Non-blocking GPU fence guard (defer up to 2 rAFs after warmup frame 2)
+      if (isWebGL2 && pendingFence && renderedFramesCount >= 2) {
+        const status = gl.clientWaitSync(pendingFence, gl.SYNC_FLUSH_COMMANDS_BIT, 0);
         const expired = now - fenceIssuedAt > 160;
-        if (status === gl.TIMEOUT_EXPIRED && !expired) {
+        if (status === gl.TIMEOUT_EXPIRED && fenceDefers < 2 && !expired) {
+          fenceDefers += 1;
           scheduleNext(warmedUp);
           return;
         }
         gl.deleteSync(pendingFence);
         pendingFence = null;
+        fenceDefers = 0;
+      } else if (isWebGL2 && pendingFence) {
+        gl.deleteSync(pendingFence);
+        pendingFence = null;
+        fenceDefers = 0;
+      }
+
+      const rawDtMs = now - prevNow;
+      const rawDt = Math.min(0.25, Math.max(0.001, rawDtMs / 1000));
+      prevNow = now;
+
+      // Smooth hardware adaptive DPR step-down (and masked software-adapter detection)
+      if (!effectiveSoftwarePacing && warmedUp && rawDtMs > 24 && rawDtMs < 450) {
+        if (rawDtMs > 95) {
+          swFallbackStreak += 1;
+          if (swFallbackStreak >= 3) {
+            effectiveSoftwarePacing = true;
+            currentDpr = Math.min(currentDpr, 0.85);
+            lastAppliedDpr = currentDpr;
+            renderer.setPixelRatio(currentDpr);
+            renderer.setSize(lastW, lastH, false);
+          }
+        } else {
+          swFallbackStreak = 0;
+        }
+        slowHwFrameStreak += 1;
+        if (slowHwFrameStreak >= 6) {
+          slowHwFrameStreak = 0;
+          const nextStep = DPR_STEPS.find((s) => s < currentDpr - 0.02);
+          if (nextStep !== undefined && nextStep !== lastAppliedDpr) {
+            currentDpr = nextStep;
+            lastAppliedDpr = currentDpr;
+            renderer.setPixelRatio(currentDpr);
+            renderer.setSize(lastW, lastH, false);
+          }
+        }
+      } else {
+        slowHwFrameStreak = 0;
+        swFallbackStreak = 0;
       }
 
       perfGuard.beginFrame(performance.now());
 
-      const rawDt = Math.min(0.25, Math.max(0.001, (now - prevNow) / 1000));
-      prevNow = now;
       const elapsedSec = (now - startTime) / 1000;
       const st = stateRef.current;
 
-      // Fast real-time exponential convergence (100% settled within ~220ms even under SwiftShader)
       const smooth = 1 - Math.exp(-rawDt * 24.0);
 
-      const targetDaylight = st.lightingMood === 'daylight' || st.stageMode === 'daylight' ? 1 : 0;
+      const targetDaylight =
+        st.lightingMood === 'daylight' || st.stageMode === 'daylight' ? 1 : 0;
       const targetCutaway = st.stageMode === 'cutaway' ? 1 : 0;
       const targetTreat = st.wallTreatment || st.stageMode === 'treated' ? 1 : 0;
 
-      // Lockstep lighting factor 1:1 with PMREM environment to eliminate half-lit transition frames
       daylightAnim = targetDaylight;
-      cutawayAnim = Math.abs(targetCutaway - cutawayAnim) < 0.004
-        ? targetCutaway
-        : cutawayAnim + (targetCutaway - cutawayAnim) * smooth;
-      treatAnim = Math.abs(targetTreat - treatAnim) < 0.004
-        ? targetTreat
-        : treatAnim + (targetTreat - treatAnim) * smooth;
+      cutawayAnim =
+        Math.abs(targetCutaway - cutawayAnim) < 0.004
+          ? targetCutaway
+          : cutawayAnim + (targetCutaway - cutawayAnim) * smooth;
+      treatAnim =
+        Math.abs(targetTreat - treatAnim) < 0.004
+          ? targetTreat
+          : treatAnim + (targetTreat - treatAnim) * smooth;
 
-      // Dirty-guarded PMREM environment assignment (0 allocations / 0 rebuilds)
       const desiredMood: StudioLightingMood = targetDaylight > 0.5 ? 'daylight' : 'sanctuary';
       if (activeEnvMood !== desiredMood) {
         activeEnvMood = desiredMood;
@@ -778,7 +950,6 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
         roomRig.sconceMaterial.color.setHex(desiredMood === 'daylight' ? 0xffffff : 0xffcf91);
       }
 
-      // Lighting & Shader Uniforms
       hemiLight.intensity = 0.64 + daylightAnim * 0.68;
       keyLight.intensity = 2.22 + daylightAnim * 0.58;
       rimLight.intensity = 0.92 + cutawayAnim * 0.45;
@@ -791,10 +962,10 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
       coveTimberMat.uniforms.uDaylightFactor.value = daylightAnim;
       nordicQrdMat.uniforms.uDaylightFactor.value = daylightAnim;
 
-      // Physical InstancedMesh Nordic Oak QRD-7 + Corner Superchunk Bass Traps mount animation
       roomRig.updateTreatmentProgress(treatAnim);
 
-      // Speaker Cutaway Hinged Baffle + CNC Section Plane + Crown Lift on Focused Right Monitor
+      leftMonitor.internalsGroup.visible = false;
+      rightMonitor.internalsGroup.visible = cutawayAnim > 0.02;
       leftMonitor.cabinetMaterial.uniforms.uCutaway.value = 0;
       rightMonitor.cabinetMaterial.uniforms.uCutaway.value = cutawayAnim;
       rightMonitor.frontBaffleGroup.position.x = -cutawayAnim * 0.36;
@@ -802,7 +973,6 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
       rightMonitor.frontBaffleGroup.rotation.y = -cutawayAnim * 0.42;
       rightMonitor.crownMesh.position.y = 1.155 + cutawayAnim * 0.12;
 
-      // Live Audio FFT Excursion + Acoustic Wavefront / Ray Uniforms
       const audioSnap = sharedAudio.getBandTelemetry();
       const drive = audioSnap.active ? 0.18 + audioSnap.bassEnergy * 0.82 : 0.16;
       const coneExcursion = audioSnap.active
@@ -850,7 +1020,6 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
       rayMat.uniforms.uDaylightFactor.value = daylightAnim;
       rayMat.uniforms.uAudioDrive.value = drive;
 
-      // Camera Pose + Portrait Aspect Compensation + Orbit Offset + Ctrl/Buttons Zoom
       const basePose = CAMERA_POSES[st.stageMode];
       const isPortrait = camera.aspect < 0.95 && st.stageMode !== 'cutaway';
       desiredTarget.set(
@@ -891,14 +1060,17 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
 
       if (isWebGL2 && !pendingFence) {
         pendingFence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-        fenceIssuedAt = now;
+        fenceIssuedAt = performance.now();
+        fenceDefers = 0;
+        gl.flush();
       }
 
       const recorded = perfGuard.endFrame(performance.now());
       const snap = perfGuard.getSnapshot();
 
       if (recorded && snap.sampleCount >= 1) {
-        if (losFrameCounter % 15 === 0) {
+        renderedFramesCount += 1;
+        if (losFrameCounter % 20 === 0) {
           evaluateHeroLineOfSight();
         }
         losFrameCounter++;
@@ -930,13 +1102,26 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
       scheduleNext(snap.sampleCount >= 2);
     };
 
-    // Pre-compile all WebGL2 shaders & bake initial shadow map synchronously before rAF telemetry starts
+    // Prewarm all shaders (including cutaway internals & QRD treatment) safely before first frame
     scene.environment = initState.lightingMood === 'daylight' ? daylightTex : sanctuaryTex;
     activeEnvMood = initState.lightingMood;
-    renderer.compile(scene, camera);
+    leftMonitor.internalsGroup.visible = true;
+    rightMonitor.internalsGroup.visible = true;
+    roomRig.setTreatmentForceVisible(true);
+    try {
+      renderer.compile(scene, camera);
+    } catch {
+      // Safe prewarm fallback
+    }
+    leftMonitor.internalsGroup.visible = false;
+    rightMonitor.internalsGroup.visible = initState.stageMode === 'cutaway';
+    roomRig.setTreatmentForceVisible(false);
+    roomRig.updateTreatmentProgress(treatAnim);
+
     renderer.shadowMap.needsUpdate = true;
     renderer.render(scene, camera);
     shadowDirty = false;
+    isMountedReady = true;
     prevNow = performance.now();
 
     rafId = window.requestAnimationFrame(tick);
@@ -945,9 +1130,13 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
       disposed = true;
       if (rafId) window.cancelAnimationFrame(rafId);
       if (timeoutId) window.clearTimeout(timeoutId);
+      if (shadowDebounceTimer !== 0) window.clearTimeout(shadowDebounceTimer);
+      if (plateDebounceTimer !== 0) window.clearTimeout(plateDebounceTimer);
       visibilityObserver?.disconnect();
       window.removeEventListener('wheel', onScrollBurst);
       window.removeEventListener('scroll', onScrollBurst);
+      window.removeEventListener('tvt:pause-bg-webgl', onExternalPause);
+      window.removeEventListener('resize', syncViewportSize);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       resizeObserver.disconnect();
       canvas.removeEventListener('pointerdown', onPointerDown);
@@ -963,8 +1152,8 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
 
       rebuildRaysRef.current = null;
       updateAppearanceRef.current = null;
+      rayGeoCache.clear();
       perfGuard.dispose();
-      activeRayGeo.dispose();
       registry.disposeAll();
       renderer.dispose();
 
@@ -982,6 +1171,6 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = ({
       aria-label="Aether One Tokyo Nordic 3D Acoustic Sanctuary Stage"
     />
   );
-};
+});
 
 export default AetherSanctuary3D;

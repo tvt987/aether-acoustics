@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo, useEffect, useRef } from 'react';
 import { Columns3, Moon, ShoppingBag, Sun, Volume2, VolumeX } from 'lucide-react';
 import type { CopyBundle, Locale } from '../i18n/copy';
 import type { CurrencyCode } from '../engines/commerce';
@@ -18,13 +18,12 @@ interface HeaderProps {
   bagCount: number;
   bagPulseKey: number;
   onOpenBag: () => void;
-  scrollProgress: number;
   onNavClick: (sectionId: string) => void;
   shortcutsOpen?: boolean;
   onToggleShortcuts?: () => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({
+export const Header: React.FC<HeaderProps> = memo(function Header({
   copy,
   locale,
   onLocaleChange,
@@ -39,15 +38,38 @@ export const Header: React.FC<HeaderProps> = ({
   bagCount,
   bagPulseKey,
   onOpenBag,
-  scrollProgress,
   onNavClick,
   shortcutsOpen = false,
   onToggleShortcuts
-}) => {
+}) {
+  const progressBarRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    let raf = 0;
+    const syncBar = () => {
+      raf = 0;
+      const bar = progressBarRef.current;
+      if (!bar) return;
+      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      const pct = Math.min(100, Math.max(0, (window.scrollY / maxScroll) * 100));
+      bar.style.width = `${pct.toFixed(1)}%`;
+    };
+    const onScroll = () => {
+      if (raf === 0) {
+        raf = window.requestAnimationFrame(syncBar);
+      }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    syncBar();
+    return () => {
+      if (raf !== 0) window.cancelAnimationFrame(raf);
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, []);
+
   return (
     <header className="sticky top-0 z-50 h-12 border-b border-hairline bg-[var(--bg-primary)] transition-colors duration-200">
       <div className="mx-auto flex h-[46px] max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-6">
-        {/* Compact Tokyo/Nordic Masthead Brand Mark */}
         <a
           href="#studio"
           onClick={(e) => {
@@ -73,7 +95,6 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </a>
 
-        {/* Plain Anchor Section Links (zero scroll-hijack, zero button auto-discovery collision) */}
         <nav
           aria-label={locale === 'vi' ? 'Điều hướng chính' : 'Primary navigation'}
           className="hidden items-center gap-3.5 xl:flex"
@@ -100,9 +121,7 @@ export const Header: React.FC<HeaderProps> = ({
           ))}
         </nav>
 
-        {/* Utility Controls */}
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-          {/* Live USD / VNĐ Currency Switch */}
           <div
             className="flex items-center rounded-full border border-hairline p-0.5 text-[10px] font-semibold"
             role="group"
@@ -134,7 +153,6 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           </div>
 
-          {/* Bilingual EN / VI Switch */}
           <div
             className="flex items-center rounded-full border border-hairline p-0.5 text-[10px] font-semibold"
             role="group"
@@ -164,7 +182,6 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           </div>
 
-          {/* Hardware Spec Matrix Drawer Trigger */}
           <button
             type="button"
             id="open-compare-btn"
@@ -187,7 +204,6 @@ export const Header: React.FC<HeaderProps> = ({
             </span>
           </button>
 
-          {/* Tactile Detent Sound Toggle */}
           <button
             type="button"
             onClick={onSoundToggle}
@@ -198,7 +214,6 @@ export const Header: React.FC<HeaderProps> = ({
             {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
           </button>
 
-          {/* Studio Shortcuts (?) */}
           {onToggleShortcuts && (
             <button
               type="button"
@@ -216,7 +231,6 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           )}
 
-          {/* UI Surface Toggle (Alabaster / Obsidian) */}
           <button
             type="button"
             id="theme-toggle-btn"
@@ -227,7 +241,6 @@ export const Header: React.FC<HeaderProps> = ({
             {theme === 'obsidian' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
           </button>
 
-          {/* Shopping Bag Drawer Trigger */}
           <button
             key={bagPulseKey}
             type="button"
@@ -249,13 +262,14 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       </div>
 
-      {/* Scroll progress vermilion hairline */}
+      {/* Direct DOM scroll progress vermilion hairline (0 React setState on scroll!) */}
       <div className="h-[2px] w-full bg-transparent">
         <div
+          ref={progressBarRef}
           className="h-full bg-[var(--accent-vermilion)] transition-[width] duration-75 ease-out"
-          style={{ width: `${Math.min(100, Math.max(0, scrollProgress * 100))}%` }}
+          style={{ width: '0%' }}
         />
       </div>
     </header>
   );
-};
+});

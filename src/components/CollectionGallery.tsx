@@ -31,17 +31,18 @@ interface CollectionGalleryProps {
   onDetentClick: (pitch?: number) => void;
 }
 
-export const CollectionGallery: React.FC<CollectionGalleryProps> = ({
-  copy,
-  locale,
-  currency,
-  compareIds,
-  onToggleCompare,
-  onOpenCompare,
-  onQuickView,
-  onAddToBag,
-  onDetentClick
-}) => {
+export const CollectionGallery: React.FC<CollectionGalleryProps> = React.memo(
+  function CollectionGallery({
+    copy,
+    locale,
+    currency,
+    compareIds,
+    onToggleCompare,
+    onOpenCompare,
+    onQuickView,
+    onAddToBag,
+    onDetentClick
+  }) {
   const [category, setCategory] = useState<ProductCategory>('all');
   const [sort, setSort] = useState<SortOrder>('featured');
   const [selectedFinishes, setSelectedFinishes] = useState<Record<string, FinishId>>(() =>
@@ -384,4 +385,4 @@ export const CollectionGallery: React.FC<CollectionGalleryProps> = ({
       </div>
     </section>
   );
-};
+});

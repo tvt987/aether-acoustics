@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { memo, startTransition, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Check, Download, Plus, QrCode, ShieldCheck, Sparkles } from 'lucide-react';
 import {
   FINISH_LIST,
@@ -18,6 +18,97 @@ import { FREE_COURIER_THRESHOLD, type CartItem } from '../engines/cart';
 import { formatPrice, formatPriceDelta, type CurrencyCode } from '../engines/commerce';
 import type { HeroStageModeId, StudioLightingMood } from '../types/studio';
 import { AetherSanctuaryStage } from './AetherSanctuaryStage';
+
+interface EngravingPlateFieldProps {
+  engraving: string;
+  finishId: FinishId;
+  label: string;
+  placeholder: string;
+  platePreviewLabel: string;
+  onDraftChange: (clean: string) => void;
+  onDeferredCommit: (clean: string) => void;
+}
+
+const EngravingPlateField = memo(function EngravingPlateField({
+  engraving,
+  finishId,
+  label,
+  placeholder,
+  platePreviewLabel,
+  onDraftChange,
+  onDeferredCommit
+}: EngravingPlateFieldProps) {
+  const [draft, setDraft] = useState(engraving);
+  const deferredDraft = useDeferredValue(draft);
+
+  useEffect(() => {
+    setDraft(engraving);
+  }, [engraving]);
+
+  useEffect(() => {
+    if (deferredDraft !== engraving) {
+      startTransition(() => {
+        onDeferredCommit(deferredDraft);
+      });
+    }
+  }, [deferredDraft, engraving, onDeferredCommit]);
+
+  const finishSvg = FINISH_OPTIONS[finishId].svg;
+  const plateDisplay = draft.trim() || placeholder;
+
+  return (
+    <div>
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <label
+          htmlFor="bespoke-engraving-input"
+          className="font-mono-tech text-[10px] font-semibold tracking-[0.12em] text-[var(--text-muted)] uppercase"
+        >
+          {label}
+        </label>
+        <span className="font-mono-tech inline-flex items-center gap-1 text-[10px] text-[var(--accent-brass)]">
+          <Sparkles className="h-2.5 w-2.5" />
+          {draft.length}/{MAX_ENGRAVING_LENGTH}
+        </span>
+      </div>
+
+      <input
+        id="bespoke-engraving-input"
+        type="text"
+        value={draft}
+        maxLength={MAX_ENGRAVING_LENGTH}
+        onChange={(e) => {
+          const clean = sanitizeEngraving(e.target.value);
+          setDraft(clean);
+          onDraftChange(clean);
+        }}
+        placeholder={placeholder}
+        className="font-mono-tech w-full rounded-xl border border-hairline bg-[var(--bg-primary)] px-3 py-1.5 text-xs tracking-[0.18em] text-[var(--text-primary)] uppercase outline-none focus:border-[var(--accent-vermilion)]"
+      />
+
+      <div
+        className="relative mt-2 rounded-xl border border-hairline-strong px-3 py-2"
+        style={{
+          background: `linear-gradient(120deg, ${finishSvg.bodyDark} 0%, ${finishSvg.bodyMid} 42%, ${finishSvg.bodyLight} 62%, ${finishSvg.bodyDark} 100%)`
+        }}
+      >
+        <div className="flex items-center justify-between font-mono-tech text-[9px] tracking-[0.14em] uppercase opacity-75">
+          <span style={{ color: finishId !== 'obsidian' ? '#121316' : '#f4f2ed' }}>
+            {platePreviewLabel}
+          </span>
+          <span style={{ color: finishId !== 'obsidian' ? '#121316' : '#f4f2ed' }}>
+            AETH-01 · Ti
+          </span>
+        </div>
+        <div
+          className="font-mono-tech mt-0.5 text-center text-xs font-bold tracking-[0.22em] break-words uppercase"
+          style={{ color: finishId !== 'obsidian' ? '#121316' : '#f4f2ed' }}
+        >
+          {plateDisplay}
+        </div>
+      </div>
+    </div>
+  );
+});
 
 interface HeroConfiguratorProps {
   copy: CopyBundle['hero'];
@@ -39,7 +130,7 @@ interface HeroConfiguratorProps {
   onDetentClick: (pitch?: number) => void;
 }
 
-export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
+export const HeroConfigurator: React.FC<HeroConfiguratorProps> = memo(function HeroConfigurator({
   copy,
   locale,
   currency,
@@ -57,19 +148,34 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
   onReserveVietQr,
   onExportSpecSheet,
   onDetentClick
-}) => {
+}) {
   const [justAdded, setJustAdded] = useState(false);
   const [justExported, setJustExported] = useState(false);
+  const [hasDraftEngraving, setHasDraftEngraving] = useState(() => engraving.trim().length > 0);
+  const latestDraftRef = React.useRef<string>(engraving);
 
-  const selectedFinish = FINISH_OPTIONS[finishId];
+  useEffect(() => {
+    latestDraftRef.current = engraving;
+    setHasDraftEngraving(engraving.trim().length > 0);
+  }, [engraving]);
+
+  const handleDraftChange = React.useCallback((clean: string) => {
+    latestDraftRef.current = clean;
+    const nonEmpty = clean.trim().length > 0;
+    setHasDraftEngraving((prev) => (prev === nonEmpty ? prev : nonEmpty));
+  }, []);
+
   const priceBreakdown = useMemo(
-    () => calculateBespokePrice({ finishId, standId, engraving }),
-    [finishId, standId, engraving]
+    () => calculateBespokePrice({ finishId, standId, engraving: hasDraftEngraving ? 'X' : '' }),
+    [finishId, standId, hasDraftEngraving]
   );
 
   const handleAddToBag = (): void => {
     onDetentClick(1.25);
-    const cleanEngraving = sanitizeEngraving(engraving).trim();
+    const cleanEngraving = sanitizeEngraving(latestDraftRef.current).trim();
+    if (cleanEngraving !== engraving) {
+      onEngravingChange(cleanEngraving);
+    }
     const lineId = buildBespokeLineId({ finishId, standId, engraving: cleanEngraving });
 
     onAddBespoke({
@@ -89,7 +195,10 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
 
   const handleReserveVietQr = (): void => {
     onDetentClick(1.28);
-    const cleanEngraving = sanitizeEngraving(engraving).trim();
+    const cleanEngraving = sanitizeEngraving(latestDraftRef.current).trim();
+    if (cleanEngraving !== engraving) {
+      onEngravingChange(cleanEngraving);
+    }
     const lineId = buildBespokeLineId({ finishId, standId, engraving: cleanEngraving });
 
     onReserveVietQr({
@@ -111,9 +220,6 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
     window.setTimeout(() => setJustExported(false), 1800);
   };
 
-  const plateDisplay = engraving.trim() || copy.engravingPlaceholder;
-  const finishSvg = selectedFinish.svg;
-
   return (
     <section id="studio" className="relative border-b border-hairline py-2.5 sm:py-3">
       <div className="mx-auto max-w-[1440px] px-3 sm:px-4">
@@ -134,7 +240,6 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
           {/* Right: Compact Bespoke Grade-5 Titanium Configurator Desk */}
           <aside className="surface-card flex min-w-0 flex-col justify-between rounded-2xl border border-hairline p-3.5 sm:p-4">
             <div className="space-y-3">
-              {/* Compact 1-Line Identity & Spec Header */}
               <div className="flex items-start justify-between gap-2 border-b border-hairline pb-2.5">
                 <div className="min-w-0">
                   <div className="font-mono-tech text-[10px] font-semibold tracking-[0.16em] text-[var(--accent-vermilion)] uppercase">
@@ -149,7 +254,6 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
                 </span>
               </div>
 
-              {/* 01 / Finish Swatches */}
               <div>
                 <div className="mb-1.5 font-mono-tech text-[10px] font-semibold tracking-[0.14em] text-[var(--text-muted)] uppercase">
                   {copy.finishLabel}
@@ -164,7 +268,7 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
                         data-finish-swatch={finish.id}
                         onClick={() => {
                           onDetentClick(1.06);
-                          onFinishChange(finish.id);
+                          startTransition(() => onFinishChange(finish.id));
                         }}
                         className={`flex items-center gap-2 rounded-xl border p-2 text-left transition-colors ${
                           active
@@ -191,7 +295,6 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
                 </div>
               </div>
 
-              {/* 02 / Acoustic Isolation Stand */}
               <div>
                 <div className="mb-1.5 font-mono-tech text-[10px] font-semibold tracking-[0.14em] text-[var(--text-muted)] uppercase">
                   {copy.standLabel}
@@ -227,56 +330,17 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
                 </div>
               </div>
 
-              {/* 03 / Custom Laser Spec-Plate Engraving */}
-              <div>
-                <div className="mb-1 flex items-center justify-between gap-2">
-                  <label
-                    htmlFor="bespoke-engraving-input"
-                    className="font-mono-tech text-[10px] font-semibold tracking-[0.12em] text-[var(--text-muted)] uppercase"
-                  >
-                    {copy.engravingLabel}
-                  </label>
-                  <span className="font-mono-tech inline-flex items-center gap-1 text-[10px] text-[var(--accent-brass)]">
-                    <Sparkles className="h-2.5 w-2.5" />
-                    {engraving.length}/{MAX_ENGRAVING_LENGTH}
-                  </span>
-                </div>
-
-                <input
-                  id="bespoke-engraving-input"
-                  type="text"
-                  value={engraving}
-                  maxLength={MAX_ENGRAVING_LENGTH}
-                  onChange={(e) => onEngravingChange(sanitizeEngraving(e.target.value))}
-                  placeholder={copy.engravingPlaceholder}
-                  className="font-mono-tech w-full rounded-xl border border-hairline bg-[var(--bg-primary)] px-3 py-1.5 text-xs tracking-[0.18em] text-[var(--text-primary)] uppercase outline-none focus:border-[var(--accent-vermilion)]"
-                />
-
-                <div
-                  className="relative mt-2 rounded-xl border border-hairline-strong px-3 py-2"
-                  style={{
-                    background: `linear-gradient(120deg, ${finishSvg.bodyDark} 0%, ${finishSvg.bodyMid} 42%, ${finishSvg.bodyLight} 62%, ${finishSvg.bodyDark} 100%)`
-                  }}
-                >
-                  <div className="flex items-center justify-between font-mono-tech text-[9px] tracking-[0.14em] uppercase opacity-75">
-                    <span style={{ color: finishId !== 'obsidian' ? '#121316' : '#f4f2ed' }}>
-                      {copy.platePreview}
-                    </span>
-                    <span style={{ color: finishId !== 'obsidian' ? '#121316' : '#f4f2ed' }}>
-                      AETH-01 · Ti
-                    </span>
-                  </div>
-                  <div
-                    className="font-mono-tech mt-0.5 text-center text-xs font-bold tracking-[0.22em] break-words uppercase"
-                    style={{ color: finishId !== 'obsidian' ? '#121316' : '#f4f2ed' }}
-                  >
-                    {plateDisplay}
-                  </div>
-                </div>
-              </div>
+              <EngravingPlateField
+                engraving={engraving}
+                finishId={finishId}
+                label={copy.engravingLabel}
+                placeholder={copy.engravingPlaceholder}
+                platePreviewLabel={copy.platePreview}
+                onDraftChange={handleDraftChange}
+                onDeferredCommit={onEngravingChange}
+              />
             </div>
 
-            {/* Pricing & Bespoke Order Actions */}
             <div className="mt-3 border-t border-hairline pt-2.5">
               <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
                 <span className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase">
@@ -357,4 +421,4 @@ export const HeroConfigurator: React.FC<HeroConfiguratorProps> = ({
       </div>
     </section>
   );
-};
+});

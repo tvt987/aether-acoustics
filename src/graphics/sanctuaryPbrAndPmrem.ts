@@ -131,7 +131,7 @@ function buildNormalBuffer(
       const nx = -dx;
       const ny = -dy;
       const nz = 1.0;
-      const invLen = 1.0 / Math.hypot(nx, ny, nz);
+      const invLen = 1.0 / Math.sqrt(nx * nx + ny * ny + 1.0);
 
       const idx = (y * size + x) * 4;
       out[idx] = clampByte(nx * invLen * 0.5 + 0.5);
@@ -172,9 +172,10 @@ export function createTimberPbrStack(
   preset: 'smoked-oak' | 'cedar-walnut' | 'nordic-oak',
   registry: DisposableRegistry,
   repeatX = 2.4,
-  repeatY = 2.4
+  repeatY = 2.4,
+  isSoftware = false
 ): PbrStack {
-  const size = 256;
+  const size = isSoftware ? 128 : 192;
   const seed = preset === 'smoked-oak' ? 611 : preset === 'cedar-walnut' ? 647 : 683;
   const palette =
     preset === 'smoked-oak'
@@ -231,9 +232,10 @@ export function createTimberPbrStack(
 export function createGrade5TitaniumPbrStack(
   registry: DisposableRegistry,
   repeatX = 2.0,
-  repeatY = 2.0
+  repeatY = 2.0,
+  isSoftware = false
 ): PbrStack {
-  const size = 256;
+  const size = isSoftware ? 128 : 192;
   const seed = 317;
   const albedo = createRgbaBuffer(size);
   const rough = createRgbaBuffer(size);
@@ -285,9 +287,10 @@ export function createGrade5TitaniumPbrStack(
 export function createAcousticFabricPbrStack(
   registry: DisposableRegistry,
   repeatX = 4.0,
-  repeatY = 4.0
+  repeatY = 4.0,
+  isSoftware = false
 ): PbrStack {
-  const size = 256;
+  const size = isSoftware ? 128 : 192;
   const albedo = createRgbaBuffer(size);
   const rough = createRgbaBuffer(size);
   const height = new Float32Array(size * size);
@@ -326,35 +329,40 @@ export function createAcousticFabricPbrStack(
   };
 }
 
-export function createWaveguideGrilleTexture(registry: DisposableRegistry): THREE.CanvasTexture {
+export function createWaveguideGrilleTexture(
+  registry: DisposableRegistry,
+  isSoftware = false
+): THREE.CanvasTexture {
+  const cw = isSoftware ? 192 : 256;
+  const ch = isSoftware ? 96 : 128;
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 256;
+  canvas.width = cw;
+  canvas.height = ch;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    const grad = ctx.createLinearGradient(0, 0, 0, 256);
+    const grad = ctx.createLinearGradient(0, 0, 0, ch);
     grad.addColorStop(0, '#dfe4ed');
     grad.addColorStop(0.5, '#c4cbd7');
     grad.addColorStop(1, '#dfe4ed');
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 512, 256);
+    ctx.fillRect(0, 0, cw, ch);
 
-    const cols = 60;
-    const rows = 22;
-    const dx = 512 / cols;
-    const dy = 256 / rows;
+    const cols = isSoftware ? 32 : 44;
+    const rows = isSoftware ? 12 : 16;
+    const dx = cw / cols;
+    const dy = ch / rows;
     for (let r = 1; r < rows - 1; r++) {
       for (let c = 0; c < cols; c++) {
         const x = c * dx + (r % 2 === 0 ? dx * 0.5 : 0);
         const y = r * dy;
         ctx.fillStyle = 'rgba(255,255,255,0.38)';
         ctx.beginPath();
-        ctx.arc(x, y + 0.6, 2.5, 0, Math.PI * 2);
+        ctx.arc(x, y + 0.4, 1.4, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.fillStyle = '#12151d';
         ctx.beginPath();
-        ctx.arc(x, y, 2.05, 0, Math.PI * 2);
+        ctx.arc(x, y, 1.15, 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -374,12 +382,17 @@ export function paintLaserSpecPlateCanvas(
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  const w = canvas.width;
-  const h = canvas.height;
+  const logicalW = 480;
+  const logicalH = 180;
+  const sx = canvas.width / logicalW;
+  const sy = canvas.height / logicalH;
   const isLightPlate = finishId !== 'obsidian';
   const finishSvg = FINISH_OPTIONS[finishId].svg;
 
-  const bg = ctx.createLinearGradient(0, 0, w, h);
+  ctx.save();
+  ctx.scale(sx, sy);
+
+  const bg = ctx.createLinearGradient(0, 0, logicalW, logicalH);
   if (finishId === 'obsidian') {
     bg.addColorStop(0, '#1d2029');
     bg.addColorStop(0.45, '#353b48');
@@ -394,35 +407,36 @@ export function paintLaserSpecPlateCanvas(
     bg.addColorStop(1, finishSvg.bodyDark);
   }
   ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, w, h);
+  ctx.fillRect(0, 0, logicalW, logicalH);
 
   ctx.strokeStyle = isLightPlate ? 'rgba(18,19,22,0.42)' : 'rgba(244,242,237,0.34)';
   ctx.lineWidth = 3;
-  ctx.strokeRect(14, 12, w - 28, h - 24);
+  ctx.strokeRect(14, 12, logicalW - 28, logicalH - 24);
 
   ctx.fillStyle = '#e04e2b';
-  ctx.fillRect(w * 0.5 - 30, 10, 60, 5);
+  ctx.fillRect(logicalW * 0.5 - 30, 10, 60, 5);
 
   const fgColor = isLightPlate ? '#111318' : '#f4f2ed';
   const mutedColor = isLightPlate ? 'rgba(17,19,24,0.68)' : 'rgba(244,242,237,0.68)';
 
   ctx.fillStyle = mutedColor;
-  ctx.font = '600 16px monospace';
+  ctx.font = '600 15px monospace';
   ctx.textAlign = 'left';
-  ctx.fillText('AETHER ONE · GRADE-5 Ti', 34, 40);
+  ctx.fillText('AETHER ONE · GRADE-5 Ti', 32, 38);
   ctx.textAlign = 'right';
-  ctx.fillText('TOKYO / NORDIC V7', w - 34, 40);
+  ctx.fillText('TOKYO / NORDIC V7', logicalW - 32, 38);
 
   const display = (engravingText || '').trim().toUpperCase() || 'SANCTUARY EDITION';
   ctx.fillStyle = fgColor;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = `700 ${display.length > 13 ? 34 : 42}px monospace`;
-  ctx.fillText(display, w * 0.5, h * 0.56);
+  ctx.font = `700 ${display.length > 13 ? 32 : 39}px monospace`;
+  ctx.fillText(display, logicalW * 0.5, logicalH * 0.56);
 
   ctx.fillStyle = mutedColor;
-  ctx.font = '500 13px monospace';
-  ctx.fillText('640W TRI-AMPED GaN · 24HZ–38KHZ · ±1.2DB', w * 0.5, h - 24);
+  ctx.font = '500 12.5px monospace';
+  ctx.fillText('640W TRI-AMPED GaN · 24HZ–38KHZ · ±1.2DB', logicalW * 0.5, logicalH - 22);
+  ctx.restore();
 }
 
 /**
@@ -479,10 +493,11 @@ function buildSanctuaryPmremTarget(
   zenithHex: string,
   horizonHex: string,
   groundHex: string,
-  panels: readonly EnvPanel[]
+  panels: readonly EnvPanel[],
+  isSoftware = false
 ): THREE.WebGLRenderTarget {
   const envScene = new THREE.Scene();
-  const domeGeo = new THREE.SphereGeometry(42, 24, 16);
+  const domeGeo = new THREE.SphereGeometry(42, isSoftware ? 14 : 20, isSoftware ? 10 : 14);
   const domeMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
@@ -543,7 +558,8 @@ function buildSanctuaryPmremTarget(
  */
 export function createDualSanctuaryPmrem(
   renderer: THREE.WebGLRenderer,
-  registry: DisposableRegistry
+  registry: DisposableRegistry,
+  isSoftware = false
 ): { sanctuaryTex: THREE.Texture; daylightTex: THREE.Texture } {
   const pmrem = new THREE.PMREMGenerator(renderer);
   pmrem.compileEquirectangularShader();
@@ -558,7 +574,8 @@ export function createDualSanctuaryPmrem(
       { pos: [18, 9, 12], look: [0, 1.5, 0], size: [14, 15], hex: '#ffd199', intensity: 3.5 },
       { pos: [-18, 9, -10], look: [0, 1.5, 0], size: [12, 14], hex: '#9ec5f8', intensity: 2.4 },
       { pos: [0, -14, 8], look: [0, 0, 0], size: [22, 12], hex: '#593e2b', intensity: 0.85 }
-    ]
+    ],
+    isSoftware
   );
 
   const daylightTarget = buildSanctuaryPmremTarget(
@@ -570,7 +587,8 @@ export function createDualSanctuaryPmrem(
       { pos: [0, 24, 0], look: [0, 0, 0], size: [28, 28], hex: '#ffffff', intensity: 3.3 },
       { pos: [20, 13, 9], look: [0, 1.5, 0], size: [18, 12], hex: '#fffaf0', intensity: 3.0 },
       { pos: [-20, 11, -9], look: [0, 1.5, 0], size: [16, 11], hex: '#d8e8fa', intensity: 2.1 }
-    ]
+    ],
+    isSoftware
   );
 
   pmrem.dispose();

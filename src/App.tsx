@@ -6,7 +6,6 @@ import React, {
   useEffect,
   useMemo,
   useReducer,
-  useRef,
   useState
 } from 'react';
 import { flushSync } from 'react-dom';
@@ -45,13 +44,13 @@ import {
 } from './engines/commerce';
 import type { OrderCertificate } from './engines/checkout';
 import type { HeroStageModeId, StudioLightingMood } from './types/studio';
-import { getPrefersReducedMotion, resolveStudioShortcutAction } from './utils/studioMotion';
+import { resolveStudioShortcutAction } from './utils/studioMotion';
 import { Header } from './components/Header';
 import { HeroConfigurator } from './components/HeroConfigurator';
 import { CraftMarquee } from './components/CraftMarquee';
 import { Footer } from './components/Footer';
+import type { WorkbenchSectionTabId } from './components/WorkbenchDeep';
 
-// Consolidated single deferred chunk for all 5 below-fold labs + 4 drawers/modals
 const WorkbenchDeep = lazy(() => import('./components/WorkbenchDeep'));
 
 type ThemeMode = 'obsidian' | 'alabaster';
@@ -75,10 +74,10 @@ export function App() {
   const [stageMode, setStageMode] = useState<HeroStageModeId>('sanctuary');
   const [lightingMood, setLightingMood] = useState<StudioLightingMood>('sanctuary');
 
-  // Deferred Below-Fold Acoustic Labs State
+  // Deferred Below-Fold Acoustic Labs State (strictly active-tab only)
   const [workbenchMounted, setWorkbenchMounted] = useState<boolean>(false);
+  const [activeWorkbenchTab, setActiveWorkbenchTab] = useState<WorkbenchSectionTabId>('anatomy');
   const [pendingNavTarget, setPendingNavTarget] = useState<string | null>(null);
-  const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   const [dspProfile, setDspProfile] = useState<DspProfileId>('flat');
   const [stemId, setStemId] = useState<AudioStemId>('chamber-rhodes');
@@ -106,7 +105,6 @@ export function App() {
     finish: FinishId;
   }>({ product: null, finish: 'obsidian' });
 
-  const [scrollProgress, setScrollProgress] = useState(0);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   const copy = COPY[locale];
@@ -124,68 +122,63 @@ export function App() {
     }
   }, [theme]);
 
-  // Pure native CSS scroll telemetry + Wave 14 Anti-Lag idle prefetch & post-scroll settle mount (0 120Hz setState!)
+  // Pause background 3D WebGL whenever any modal or drawer overlay is open
   useEffect(() => {
+    const anyOverlayOpen =
+      compareOpen || bagOpen || checkoutOpen || quickViewState.product !== null;
+    window.dispatchEvent(
+      new CustomEvent('tvt:pause-bg-webgl', { detail: { paused: anyOverlayOpen } })
+    );
+  }, [compareOpen, bagOpen, checkoutOpen, quickViewState.product]);
+
+  // Wave 15 Anti-Lag: idle prefetch AFTER T=0 paint + strict 280ms post-wheel/scroll settle mount (0 scroll setState!)
+  useEffect(() => {
+    if (workbenchMounted) return;
     let settleTimer = 0;
-    let progressTimer = 0;
+    let shouldMount = false;
     const prefetchTimer = window.setTimeout(() => {
-      const ric = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
-      const run = () => { void import('./components/WorkbenchDeep').catch(() => {}); };
+      const ric = (
+        window as Window & {
+          requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number;
+        }
+      ).requestIdleCallback;
+      const run = () => {
+        void import('./components/WorkbenchDeep').catch(() => {});
+      };
       if (ric) ric(run, { timeout: 2400 });
       else run();
     }, 1800);
 
-    const onNativeScroll = (): void => {
-      const y = window.scrollY;
-      if (y > 24) {
-        if (settleTimer) window.clearTimeout(settleTimer);
-        settleTimer = window.setTimeout(() => {
-          startTransition(() => setWorkbenchMounted(true));
-        }, 280);
-      }
-      if (!progressTimer) {
-        progressTimer = window.setTimeout(() => {
-          progressTimer = 0;
-          const curY = window.scrollY;
-          const maxScroll = Math.max(
-            1,
-            document.documentElement.scrollHeight - window.innerHeight
-          );
-          const next = Math.round(Math.min(1, Math.max(0, curY / maxScroll)) * 50) / 50;
-          startTransition(() => setScrollProgress((prev) => (prev === next ? prev : next)));
-        }, 160);
-      }
+    const bumpSettleTimer = (): void => {
+      if (!shouldMount) return;
+      if (settleTimer) window.clearTimeout(settleTimer);
+      settleTimer = window.setTimeout(() => {
+        settleTimer = 0;
+        startTransition(() => setWorkbenchMounted(true));
+      }, 280);
     };
+
+    const onNativeScroll = (): void => {
+      if (window.scrollY > 24) {
+        shouldMount = true;
+      }
+      bumpSettleTimer();
+    };
+
+    const onNativeWheel = (): void => {
+      if (window.scrollY > 8) {
+        shouldMount = true;
+      }
+      bumpSettleTimer();
+    };
+
     window.addEventListener('scroll', onNativeScroll, { passive: true });
+    window.addEventListener('wheel', onNativeWheel, { passive: true });
     return () => {
       window.clearTimeout(prefetchTimer);
       if (settleTimer) window.clearTimeout(settleTimer);
-      if (progressTimer) window.clearTimeout(progressTimer);
       window.removeEventListener('scroll', onNativeScroll);
-    };
-  }, []);
-
-  // Mount deferred workbench-deep chunk when sentinel enters viewport (post-scroll settle + startTransition)
-  useEffect(() => {
-    if (workbenchMounted || typeof IntersectionObserver === 'undefined') return;
-    const el = sentinelRef.current;
-    if (!el) return;
-    let timer = 0;
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          io.disconnect();
-          timer = window.setTimeout(() => {
-            startTransition(() => setWorkbenchMounted(true));
-          }, 260);
-        }
-      },
-      { rootMargin: '0px' }
-    );
-    io.observe(el);
-    return () => {
-      if (timer) window.clearTimeout(timer);
-      io.disconnect();
+      window.removeEventListener('wheel', onNativeWheel);
     };
   }, [workbenchMounted]);
 
@@ -193,9 +186,11 @@ export function App() {
   useEffect(() => {
     if (!workbenchMounted || !pendingNavTarget) return;
     const timer = window.setTimeout(() => {
-      const target = document.getElementById(pendingNavTarget);
+      const target =
+        document.getElementById(pendingNavTarget) ??
+        document.getElementById('workbench-deep-anchor');
       if (target) {
-        target.scrollIntoView({ behavior: getPrefersReducedMotion() ? 'auto' : 'smooth' });
+        target.scrollIntoView({ behavior: 'auto', block: 'start' });
       }
       setPendingNavTarget(null);
     }, 60);
@@ -208,6 +203,57 @@ export function App() {
     },
     [soundEnabled]
   );
+
+  const handleLocaleChange = useCallback(
+    (loc: Locale) => {
+      handleDetentClick(1.05);
+      setLocale(loc);
+    },
+    [handleDetentClick]
+  );
+
+  const handleCurrencyChange = useCallback(
+    (cur: CurrencyCode) => {
+      handleDetentClick(1.08);
+      setCurrency(cur);
+    },
+    [handleDetentClick]
+  );
+
+  const handleSoundToggle = useCallback(() => {
+    setSoundEnabled((prev) => {
+      const next = !prev;
+      if (next) playAluminumDetentClick(true, 1.15);
+      return next;
+    });
+  }, []);
+
+  const handleOpenCompare = useCallback(() => {
+    handleDetentClick(1.08);
+    startTransition(() => {
+      setWorkbenchMounted(true);
+      setCompareOpen(true);
+    });
+  }, [handleDetentClick]);
+
+  const handleOpenBag = useCallback(() => {
+    handleDetentClick(1.05);
+    startTransition(() => {
+      setWorkbenchMounted(true);
+      setBagOpen(true);
+    });
+  }, [handleDetentClick]);
+
+  const handleToggleShortcuts = useCallback(() => {
+    setShortcutsOpen((prev) => !prev);
+  }, []);
+
+  const handleLightingMoodChange = useCallback((mood: StudioLightingMood) => {
+    startTransition(() => {
+      setLightingMood(mood);
+      setTheme(mood === 'daylight' ? 'alabaster' : 'obsidian');
+    });
+  }, []);
 
   const handleThemeToggle = useCallback(
     (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -257,15 +303,32 @@ export function App() {
     (sectionId: string) => {
       handleDetentClick(1.0);
       if (sectionId === 'studio') {
-        window.scrollTo({ top: 0, behavior: getPrefersReducedMotion() ? 'auto' : 'smooth' });
+        window.scrollTo({ top: 0, behavior: 'auto' });
+        return;
+      }
+      const tabIds: readonly WorkbenchSectionTabId[] = [
+        'anatomy',
+        'room-acoustics',
+        'speaker-placement',
+        'audition',
+        'collection'
+      ];
+      if ((tabIds as readonly string[]).includes(sectionId)) {
+        startTransition(() => {
+          setActiveWorkbenchTab(sectionId as WorkbenchSectionTabId);
+          setWorkbenchMounted(true);
+          setPendingNavTarget(sectionId);
+        });
         return;
       }
       const existing = document.getElementById(sectionId);
       if (existing) {
-        existing.scrollIntoView({ behavior: getPrefersReducedMotion() ? 'auto' : 'smooth' });
+        existing.scrollIntoView({ behavior: 'auto' });
       } else {
-        setWorkbenchMounted(true);
-        setPendingNavTarget(sectionId);
+        startTransition(() => {
+          setWorkbenchMounted(true);
+          setPendingNavTarget(sectionId);
+        });
       }
     },
     [handleDetentClick]
@@ -284,15 +347,19 @@ export function App() {
       if (action.type === 'select-view') {
         if (action.index < heroModes.length) {
           const next = heroModes[action.index];
-          setStageMode(next);
-          if (next === 'daylight') setLightingMood('daylight');
-          else if (next === 'sanctuary' || next === 'cutaway') setLightingMood('sanctuary');
+          startTransition(() => {
+            setStageMode(next);
+            if (next === 'daylight') setLightingMood('daylight');
+            else if (next === 'sanctuary' || next === 'cutaway') setLightingMood('sanctuary');
+          });
         } else {
           handleNavClick('room-acoustics');
         }
       } else if (action.type === 'reset-view') {
-        setStageMode('sanctuary');
-        setLightingMood('sanctuary');
+        startTransition(() => {
+          setStageMode('sanctuary');
+          setLightingMood('sanctuary');
+        });
       } else if (action.type === 'toggle-lang') {
         setLocale((prev) => (prev === 'en' ? 'vi' : 'en'));
       } else if (action.type === 'toggle-shortcuts') {
@@ -311,6 +378,28 @@ export function App() {
     dispatchCart({ type: 'ADD_ITEM', item });
     setBagPulseKey((k) => k + 1);
   }, []);
+
+  const handleAddBespoke = useCallback(
+    (item: Omit<CartItem, 'quantity'>) => {
+      handleAddToBag(item);
+      startTransition(() => {
+        setWorkbenchMounted(true);
+        setBagOpen(true);
+      });
+    },
+    [handleAddToBag]
+  );
+
+  const handleReserveVietQr = useCallback(
+    (item: Omit<CartItem, 'quantity'>) => {
+      handleAddToBag(item);
+      startTransition(() => {
+        setWorkbenchMounted(true);
+        setCheckoutOpen(true);
+      });
+    },
+    [handleAddToBag]
+  );
 
   const handleApplyRoomAutoEq = useCallback((filters: AutoEqFilter[]) => {
     setEqBands((prev) => {
@@ -358,45 +447,42 @@ export function App() {
     ]
   );
 
+  const handleExportHeroSpec = useCallback(() => {
+    handleExportSpecSheet(null);
+  }, [handleExportSpecSheet]);
+
+  const handleInspectCutaway3D = useCallback(() => {
+    startTransition(() => {
+      setStageMode('cutaway');
+      setLightingMood('sanctuary');
+    });
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
+  const handleExploreCollection = useCallback(() => {
+    handleNavClick('collection');
+  }, [handleNavClick]);
+
   return (
     <div className="studio-grain surface-primary min-h-screen text-[var(--text-primary)]">
       <Header
         copy={copy.nav}
         locale={locale}
-        onLocaleChange={(loc) => {
-          handleDetentClick(1.05);
-          setLocale(loc);
-        }}
+        onLocaleChange={handleLocaleChange}
         currency={currency}
-        onCurrencyChange={(cur) => {
-          handleDetentClick(1.08);
-          setCurrency(cur);
-        }}
+        onCurrencyChange={handleCurrencyChange}
         theme={theme}
         onThemeToggle={handleThemeToggle}
         soundEnabled={soundEnabled}
-        onSoundToggle={() => {
-          const next = !soundEnabled;
-          setSoundEnabled(next);
-          if (next) playAluminumDetentClick(true, 1.15);
-        }}
+        onSoundToggle={handleSoundToggle}
         compareCount={compareIds.length}
-        onOpenCompare={() => {
-          handleDetentClick(1.08);
-          setWorkbenchMounted(true);
-          setCompareOpen(true);
-        }}
+        onOpenCompare={handleOpenCompare}
         bagCount={cartSummary.itemCount}
         bagPulseKey={bagPulseKey}
-        onOpenBag={() => {
-          handleDetentClick(1.05);
-          setWorkbenchMounted(true);
-          setBagOpen(true);
-        }}
-        scrollProgress={scrollProgress}
+        onOpenBag={handleOpenBag}
         onNavClick={handleNavClick}
         shortcutsOpen={shortcutsOpen}
-        onToggleShortcuts={() => setShortcutsOpen((prev) => !prev)}
+        onToggleShortcuts={handleToggleShortcuts}
       />
 
       <main>
@@ -413,101 +499,89 @@ export function App() {
           stageMode={stageMode}
           onStageModeChange={setStageMode}
           lightingMood={lightingMood}
-          onLightingMoodChange={(mood) => {
-            setLightingMood(mood);
-            setTheme(mood === 'daylight' ? 'alabaster' : 'obsidian');
-          }}
-          onAddBespoke={(item) => {
-            handleAddToBag(item);
-            setWorkbenchMounted(true);
-            setBagOpen(true);
-          }}
-          onReserveVietQr={(item) => {
-            handleAddToBag(item);
-            setWorkbenchMounted(true);
-            setCheckoutOpen(true);
-          }}
-          onExportSpecSheet={() => handleExportSpecSheet(null)}
+          onLightingMoodChange={handleLightingMoodChange}
+          onAddBespoke={handleAddBespoke}
+          onReserveVietQr={handleReserveVietQr}
+          onExportSpecSheet={handleExportHeroSpec}
           onDetentClick={handleDetentClick}
         />
 
         <CraftMarquee items={copy.marquee} />
 
-        {workbenchMounted ? (
-          <Suspense
-            fallback={
-              <div className="min-h-[1480px] border-b border-hairline py-20 text-center font-mono-tech text-xs tracking-widest text-[var(--text-muted)] uppercase">
-                {locale === 'vi'
-                  ? 'Đang mở Tổ Hợp Đo Kiểm Âm Học...'
-                  : 'Loading Acoustic Engineering Workbench...'}
-              </div>
-            }
-          >
-            <WorkbenchDeep
-              copy={copy}
-              locale={locale}
-              currency={currency}
-              theme={theme}
-              finishId={finishId}
-              dspProfile={dspProfile}
-              onDspProfileChange={setDspProfile}
-              stemId={stemId}
-              onStemChange={setStemId}
-              eqBands={eqBands}
-              onEqBandsChange={setEqBands}
-              roomMaterial={roomMaterial}
-              onRoomMaterialChange={setRoomMaterial}
-              listenerPos={listenerPos}
-              onListenerPosChange={setListenerPos}
-              speakerToeInDeg={speakerToeInDeg}
-              onSpeakerToeInChange={setSpeakerToeInDeg}
-              speakerSeparationM={speakerSeparationM}
-              onSpeakerSeparationChange={setSpeakerSeparationM}
-              hrtfEnabled={hrtfEnabled}
-              onHrtfToggle={() => setHrtfEnabled((v) => !v)}
-              roomDimensions={roomDimensions}
-              onRoomDimensionsChange={setRoomDimensions}
-              surfaceMaterialId={surfaceMaterialId}
-              onSurfaceMaterialChange={setSurfaceMaterialId}
-              ampWatts={ampWatts}
-              onAmpWattsChange={setAmpWatts}
-              onApplyRoomAutoEq={handleApplyRoomAutoEq}
-              onInspectCutaway3D={() => {
-                setStageMode('cutaway');
-                setLightingMood('sanctuary');
-                window.scrollTo({ top: 0, behavior: getPrefersReducedMotion() ? 'auto' : 'smooth' });
-              }}
-              compareIds={compareIds}
-              onCompareIdsChange={setCompareIds}
-              compareOpen={compareOpen}
-              onCompareOpenChange={setCompareOpen}
-              quickViewState={quickViewState}
-              onQuickViewChange={setQuickViewState}
-              bagOpen={bagOpen}
-              onBagOpenChange={setBagOpen}
-              checkoutOpen={checkoutOpen}
-              onCheckoutOpenChange={setCheckoutOpen}
-              cartItems={cartState.items}
-              cartSummary={cartSummary}
-              onAddToBag={handleAddToBag}
-              onCartIncrement={(lineId) => dispatchCart({ type: 'INCREMENT', lineId })}
-              onCartDecrement={(lineId) => dispatchCart({ type: 'DECREMENT', lineId })}
-              onCartRemove={(lineId) => dispatchCart({ type: 'REMOVE_ITEM', lineId })}
-              onApplyVoucher={(code) => dispatchCart({ type: 'APPLY_VOUCHER', code })}
-              onRemoveVoucher={() => dispatchCart({ type: 'REMOVE_VOUCHER' })}
-              onClearCart={() => dispatchCart({ type: 'CLEAR_CART' })}
-              onExportSpecSheet={(cert) => handleExportSpecSheet(cert)}
-              onExploreCollection={() => handleNavClick('collection')}
-              onDetentClick={handleDetentClick}
-            />
-          </Suspense>
-        ) : (
-          <div aria-hidden="true">
-            {/* Spacer keeps sentinel strictly below 900px fold at T=0 so workbench-deep stays 100% deferred */}
-            <div className="h-[320px]" />
-            <div ref={sentinelRef} className="min-h-[1100px]" />
-          </div>
-        )}
+        <div className="min-h-[1480px]">
+          {workbenchMounted ? (
+            <Suspense
+              fallback={
+                <div className="min-h-[1480px] border-b border-hairline py-20 text-center font-mono-tech text-xs tracking-widest text-[var(--text-muted)] uppercase">
+                  {locale === 'vi'
+                    ? 'Đang mở Tổ Hợp Đo Kiểm Âm Học...'
+                    : 'Loading Acoustic Engineering Workbench...'}
+                </div>
+              }
+            >
+              <WorkbenchDeep
+                activeTab={activeWorkbenchTab}
+                onSelectTab={setActiveWorkbenchTab}
+                copy={copy}
+                locale={locale}
+                currency={currency}
+                theme={theme}
+                finishId={finishId}
+                dspProfile={dspProfile}
+                onDspProfileChange={setDspProfile}
+                stemId={stemId}
+                onStemChange={setStemId}
+                eqBands={eqBands}
+                onEqBandsChange={setEqBands}
+                roomMaterial={roomMaterial}
+                onRoomMaterialChange={setRoomMaterial}
+                listenerPos={listenerPos}
+                onListenerPosChange={setListenerPos}
+                speakerToeInDeg={speakerToeInDeg}
+                onSpeakerToeInChange={setSpeakerToeInDeg}
+                speakerSeparationM={speakerSeparationM}
+                onSpeakerSeparationChange={setSpeakerSeparationM}
+                hrtfEnabled={hrtfEnabled}
+                onHrtfToggle={() => setHrtfEnabled((v) => !v)}
+                roomDimensions={roomDimensions}
+                onRoomDimensionsChange={setRoomDimensions}
+                surfaceMaterialId={surfaceMaterialId}
+                onSurfaceMaterialChange={setSurfaceMaterialId}
+                ampWatts={ampWatts}
+                onAmpWattsChange={setAmpWatts}
+                onApplyRoomAutoEq={handleApplyRoomAutoEq}
+                onInspectCutaway3D={handleInspectCutaway3D}
+                compareIds={compareIds}
+                onCompareIdsChange={setCompareIds}
+                compareOpen={compareOpen}
+                onCompareOpenChange={setCompareOpen}
+                quickViewState={quickViewState}
+                onQuickViewChange={setQuickViewState}
+                bagOpen={bagOpen}
+                onBagOpenChange={setBagOpen}
+                checkoutOpen={checkoutOpen}
+                onCheckoutOpenChange={setCheckoutOpen}
+                cartItems={cartState.items}
+                cartSummary={cartSummary}
+                onAddToBag={handleAddToBag}
+                onCartIncrement={(lineId) => dispatchCart({ type: 'INCREMENT', lineId })}
+                onCartDecrement={(lineId) => dispatchCart({ type: 'DECREMENT', lineId })}
+                onCartRemove={(lineId) => dispatchCart({ type: 'REMOVE_ITEM', lineId })}
+                onApplyVoucher={(code) => dispatchCart({ type: 'APPLY_VOUCHER', code })}
+                onRemoveVoucher={() => dispatchCart({ type: 'REMOVE_VOUCHER' })}
+                onClearCart={() => dispatchCart({ type: 'CLEAR_CART' })}
+                onExportSpecSheet={handleExportSpecSheet}
+                onExploreCollection={handleExploreCollection}
+                onDetentClick={handleDetentClick}
+              />
+            </Suspense>
+          ) : (
+            <div aria-hidden="true" className="min-h-[1440px]">
+              <div className="h-[320px]" />
+              <div className="min-h-[1120px]" />
+            </div>
+          )}
+        </div>
       </main>
 
       <Footer copy={copy.footer} />

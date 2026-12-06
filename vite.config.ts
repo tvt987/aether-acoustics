@@ -11,7 +11,7 @@ export default defineConfig({
     chunkSizeWarningLimit: 700,
     modulePreload: {
       resolveDependencies(_filename, deps) {
-        return deps.filter((dep) => !dep.includes('workbench-deep'));
+        return deps.filter((dep) => !dep.includes('workbench-'));
       }
     },
     rollupOptions: {
@@ -33,25 +33,49 @@ export default defineConfig({
           }
 
           if (
-            id.includes('/node_modules/zod') ||
             id.includes('/src/components/WorkbenchDeep') ||
-            id.includes('/src/components/AcousticAnatomy') ||
-            id.includes('/src/components/RoomAcousticsLab') ||
+            id.includes('/src/components/AcousticAnatomy')
+          ) {
+            return 'workbench-deep';
+          }
+
+          if (id.includes('/src/components/RoomAcousticsLab')) {
+            return 'workbench-room';
+          }
+
+          if (
             id.includes('/src/components/SpeakerPlacementLab') ||
-            id.includes('/src/components/SpatialAuditionLab') ||
+            id.includes('/src/engines/speakerPlacementEngine')
+          ) {
+            return 'workbench-placement';
+          }
+
+          if (id.includes('/src/components/SpatialAuditionLab')) {
+            return 'workbench-audition';
+          }
+
+          if (
             id.includes('/src/components/SpatialRadarAndRoomLab') ||
-            id.includes('/src/components/AcousticMeasurementSuite') ||
+            id.includes('/src/engines/spatialAcoustics')
+          ) {
+            return 'workbench-radar';
+          }
+
+          if (id.includes('/src/components/AcousticMeasurementSuite')) {
+            return 'workbench-measure';
+          }
+
+          if (
+            id.includes('/node_modules/zod') ||
             id.includes('/src/components/CollectionGallery') ||
             id.includes('/src/components/ProductArtwork') ||
             id.includes('/src/components/ProductQuickView') ||
             id.includes('/src/components/HardwareCompareDrawer') ||
             id.includes('/src/components/CartDrawer') ||
             id.includes('/src/components/CheckoutModal') ||
-            id.includes('/src/engines/speakerPlacementEngine') ||
-            id.includes('/src/engines/spatialAcoustics') ||
             id.includes('/src/engines/checkout')
           ) {
-            return 'workbench-deep';
+            return 'workbench-commerce';
           }
 
           if (

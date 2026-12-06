@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, startTransition, useEffect, useMemo, useRef, useState } from 'react';
 import {
   clampFrameDelta,
   shouldRunRafLoop,
@@ -39,8 +39,15 @@ import {
   type SurfaceMaterialId
 } from '../engines/spatialAcoustics';
 import type { CurrencyCode } from '../engines/commerce';
-import { SpatialRadarAndRoomLab } from './SpatialRadarAndRoomLab';
-import { AcousticMeasurementSuite } from './AcousticMeasurementSuite';
+
+const SpatialRadarAndRoomLab = lazy(() =>
+  import('./SpatialRadarAndRoomLab').then((m) => ({ default: m.SpatialRadarAndRoomLab }))
+);
+const AcousticMeasurementSuite = lazy(() =>
+  import('./AcousticMeasurementSuite').then((m) => ({ default: m.AcousticMeasurementSuite }))
+);
+
+type AuditionSubTabId = 'dsp-eq' | 'spatial-radar' | 'measurement-suite';
 
 interface SpatialAuditionLabProps {
   copy: CopyBundle['audition'];
@@ -109,6 +116,7 @@ export const SpatialAuditionLab: React.FC<SpatialAuditionLabProps> = ({
   const [visualizerMode, setVisualizerMode] = useState<VisualizerMode>('spectrum');
   const [volume, setVolume] = useState(0.72);
   const [sampleRate, setSampleRate] = useState(48000);
+  const [subTab, setSubTab] = useState<AuditionSubTabId>('dsp-eq');
 
   const roomSim = useMemo(
     () => simulateRoomAcoustics(roomDimensions, surfaceMaterialId),
@@ -199,6 +207,23 @@ export const SpatialAuditionLab: React.FC<SpatialAuditionLabProps> = ({
     let isVisible = true;
     let isDisposed = false;
     let reducedMotion = false;
+    let scrollingUntilMs = 0;
+    let cachedW = Math.max(280, Math.floor(canvas.clientWidth || 560));
+    let cachedH = Math.max(240, Math.floor(canvas.clientHeight || 280));
+
+    const refreshCanvasDims = () => {
+      cachedW = Math.max(280, Math.floor(canvas.clientWidth || 560));
+      cachedH = Math.max(240, Math.floor(canvas.clientHeight || 280));
+    };
+    refreshCanvasDims();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(refreshCanvasDims) : null;
+    ro?.observe(canvas);
+
+    const onScrollActivity = () => {
+      scrollingUntilMs = performance.now() + 220;
+    };
+    window.addEventListener('wheel', onScrollActivity, { passive: true });
+    window.addEventListener('scroll', onScrollActivity, { passive: true });
 
     const unsubReduced = subscribeReducedMotion((reduced) => {
       reducedMotion = reduced;
@@ -209,18 +234,24 @@ export const SpatialAuditionLab: React.FC<SpatialAuditionLabProps> = ({
       if (isDisposed || !shouldRunRafLoop({ isVisible, isDocumentHidden: document.hidden })) {
         return;
       }
+      if (now < scrollingUntilMs) {
+        lastTime = now;
+        rafId = requestAnimationFrame(draw);
+        return;
+      }
 
       const dt = clampFrameDelta(now, lastTime, 0.05);
       lastTime = now;
 
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const rect = canvas.getBoundingClientRect();
-      const width = Math.max(280, Math.floor(rect.width));
-      const height = Math.max(240, Math.floor(rect.height));
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+      const width = cachedW;
+      const height = cachedH;
 
-      if (canvas.width !== width * dpr || canvas.height !== height * dpr) {
-        canvas.width = width * dpr;
-        canvas.height = height * dpr;
+      const targetW = Math.round(width * dpr);
+      const targetH = Math.round(height * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
       }
 
       ctx.save();
@@ -487,7 +518,10 @@ export const SpatialAuditionLab: React.FC<SpatialAuditionLabProps> = ({
       if (rafId !== 0) {
         cancelAnimationFrame(rafId);
       }
+      window.removeEventListener('wheel', onScrollActivity);
+      window.removeEventListener('scroll', onScrollActivity);
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      ro?.disconnect();
       io?.disconnect();
       unsubReduced();
     };
@@ -857,44 +891,100 @@ export const SpatialAuditionLab: React.FC<SpatialAuditionLabProps> = ({
         </div>
 
         {/* ================================================================= */}
-        {/* ROW 2 (v3.0): BINAURAL 3D HRTF RADAR & SABINE/EYRING ROOM LAB     */}
+        {/* SUB-MODULE TABS: HRTF SPATIAL RADAR vs 20Hz-20kHz MEASUREMENT     */}
         {/* ================================================================= */}
-        <SpatialRadarAndRoomLab
-          locale={locale}
-          currency={currency}
-          theme={theme}
-          listenerPos={listenerPos}
-          onListenerPosChange={onListenerPosChange}
-          speakerToeInDeg={speakerToeInDeg}
-          onSpeakerToeInChange={onSpeakerToeInChange}
-          speakerSeparationM={speakerSeparationM}
-          onSpeakerSeparationChange={onSpeakerSeparationChange}
-          hrtfEnabled={hrtfEnabled}
-          onHrtfToggle={onHrtfToggle}
-          audioPlaying={isPlaying}
-          roomDimensions={roomDimensions}
-          onRoomDimensionsChange={onRoomDimensionsChange}
-          surfaceMaterialId={surfaceMaterialId}
-          onSurfaceMaterialChange={onSurfaceMaterialChange}
-          radarMetrics={radarMetrics}
-          roomSim={roomSim}
-          onDetentClick={onDetentClick}
-        />
+        <div className="mt-10 border-t border-hairline pt-6">
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+            <span className="font-mono-tech text-[10px] font-semibold tracking-[0.18em] text-[var(--text-muted)] uppercase">
+              {locale === 'vi'
+                ? 'PHÂN HỆ ĐO KIỂM BỔ SUNG (TẢI TỨC THỜI THEO TAB)'
+                : 'DEEP TELEMETRY MODULES (ON-DEMAND TAB)'}
+            </span>
+            <div className="flex flex-wrap items-center gap-2" role="tablist">
+              {[
+                {
+                  id: 'dsp-eq' as const,
+                  label: locale === 'vi' ? 'Chỉ Bộ EQ & Phổ FFT' : 'FFT & Parametric EQ Only'
+                },
+                {
+                  id: 'spatial-radar' as const,
+                  label: locale === 'vi' ? 'Radar Âm Học HRTF 3D' : 'Binaural 3D HRTF Radar'
+                },
+                {
+                  id: 'measurement-suite' as const,
+                  label: locale === 'vi' ? 'Đo Đáp Tuyến 20Hz–20kHz' : '20Hz–20kHz THD+N Analyzer'
+                }
+              ].map((item) => {
+                const active = subTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => {
+                      onDetentClick(1.04);
+                      startTransition(() => setSubTab(item.id));
+                    }}
+                    className={`rounded-full border px-3.5 py-1.5 font-mono-tech text-[11px] font-semibold tracking-[0.06em] uppercase transition-colors ${
+                      active
+                        ? 'border-[var(--accent-vermilion)] bg-[var(--accent-vermilion)] text-white'
+                        : 'border-hairline text-[var(--text-secondary)] hover:border-hairline-strong hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
-        {/* ================================================================= */}
-        {/* ROW 3 (v3.0): 20Hz-20kHz FREQUENCY RESPONSE & THD+N ANALYZER SVG  */}
-        {/* ================================================================= */}
-        <AcousticMeasurementSuite
-          locale={locale}
-          theme={theme}
-          roomSim={roomSim}
-          eqBands={eqBands}
-          radarMetrics={radarMetrics}
-          dspProfile={dspProfile}
-          ampWatts={ampWatts}
-          onAmpWattsChange={onAmpWattsChange}
-          onDetentClick={onDetentClick}
-        />
+          <Suspense
+            fallback={
+              <div className="min-h-[420px] rounded-2xl border border-hairline py-16 text-center font-mono-tech text-xs tracking-widest text-[var(--text-muted)] uppercase">
+                {locale === 'vi' ? 'Đang nạp mô-đun đo kiểm...' : 'Loading measurement module...'}
+              </div>
+            }
+          >
+            {subTab === 'spatial-radar' && (
+              <SpatialRadarAndRoomLab
+                locale={locale}
+                currency={currency}
+                theme={theme}
+                listenerPos={listenerPos}
+                onListenerPosChange={onListenerPosChange}
+                speakerToeInDeg={speakerToeInDeg}
+                onSpeakerToeInChange={onSpeakerToeInChange}
+                speakerSeparationM={speakerSeparationM}
+                onSpeakerSeparationChange={onSpeakerSeparationChange}
+                hrtfEnabled={hrtfEnabled}
+                onHrtfToggle={onHrtfToggle}
+                audioPlaying={isPlaying}
+                roomDimensions={roomDimensions}
+                onRoomDimensionsChange={onRoomDimensionsChange}
+                surfaceMaterialId={surfaceMaterialId}
+                onSurfaceMaterialChange={onSurfaceMaterialChange}
+                radarMetrics={radarMetrics}
+                roomSim={roomSim}
+                onDetentClick={onDetentClick}
+              />
+            )}
+
+            {subTab === 'measurement-suite' && (
+              <AcousticMeasurementSuite
+                locale={locale}
+                theme={theme}
+                roomSim={roomSim}
+                eqBands={eqBands}
+                radarMetrics={radarMetrics}
+                dspProfile={dspProfile}
+                ampWatts={ampWatts}
+                onAmpWattsChange={onAmpWattsChange}
+                onDetentClick={onDetentClick}
+              />
+            )}
+          </Suspense>
+        </div>
       </div>
     </section>
   );
