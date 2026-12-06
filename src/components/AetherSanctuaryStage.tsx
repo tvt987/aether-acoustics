@@ -1,5 +1,16 @@
-import React, { memo, startTransition, useMemo, useRef, useState } from 'react';
-import { Volume2, VolumeX, ZoomIn, ZoomOut } from 'lucide-react';
+import React, { memo, startTransition, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Headphones,
+  Orbit,
+  Pause,
+  Play,
+  ShieldCheck,
+  Volume2,
+  VolumeX,
+  Waves,
+  ZoomIn,
+  ZoomOut
+} from 'lucide-react';
 import type { FinishId } from '../data/catalog';
 import {
   CHAMBER_DIMENSIONS,
@@ -7,6 +18,16 @@ import {
   type ModeFreqHz,
   type WallTreatments
 } from '../engines/acousticRayTracerEngine';
+import {
+  ACOUSTICS_ACTIVITY_PHASES,
+  advanceActivityDirectorState,
+  createInitialActivityDirectorState,
+  getActivityPhaseSpec,
+  selectActivityPhase,
+  toggleActivityAutoCycle,
+  type AcousticsActivityDirectorState,
+  type AcousticsActivityPhaseId
+} from '../engines/acousticsActivityDirector';
 import { getSharedAnechoicFoley } from '../engines/aetherAnechoicFoley';
 import type { Locale } from '../i18n/copy';
 import type { HeroStageModeId, StudioLightingMood } from '../types/studio';
@@ -55,14 +76,63 @@ export const AetherSanctuaryStage: React.FC<AetherSanctuaryStageProps> = memo(
     const [zoomOffset, setZoomOffset] = useState<number>(0);
     const [foleyActiveLabel, setFoleyActiveLabel] = useState<string>('');
     const [foleyMuted, setFoleyMuted] = useState<boolean>(true);
+    const [directorState, setDirectorState] = useState<AcousticsActivityDirectorState>(() =>
+      createInitialActivityDirectorState()
+    );
+    const directorRef = useRef<AcousticsActivityDirectorState>(directorState);
+    directorRef.current = directorState;
 
     const fpsPillRef = useRef<HTMLSpanElement | null>(null);
     const hoverReadoutRef = useRef<HTMLSpanElement | null>(null);
 
-    const effectiveTreated = wallTreatment || stageMode === 'treated';
-    const effectiveAutoEq = autoEqEnabled || stageMode === 'treated';
-    const effectiveSweetSpot = sweetSpotLocked || stageMode === 'treated';
+    // Zero-wasted-render Auto-Cycle timer: only commits React state on phase transitions
+    useEffect(() => {
+      if (!directorState.autoCycle) return;
+      const intervalId = window.setInterval(() => {
+        if (document.hidden) return;
+        const prev = directorRef.current;
+        const next = advanceActivityDirectorState(prev, 0.25);
+        directorRef.current = next;
+        if (next.activePhaseId !== prev.activePhaseId) {
+          startTransition(() => {
+            setDirectorState(next);
+          });
+        }
+      }, 250);
+      return () => window.clearInterval(intervalId);
+    }, [directorState.autoCycle]);
+
+    const activePhaseSpec = getActivityPhaseSpec(directorState.activePhaseId);
+
+    const effectiveTreated =
+      wallTreatment || stageMode === 'treated' || activePhaseSpec.deployQrdDiffusers;
+    const effectiveAutoEq =
+      autoEqEnabled || stageMode === 'treated' || activePhaseSpec.lockLinearMasterEq;
+    const effectiveSweetSpot =
+      sweetSpotLocked || stageMode === 'treated' || activePhaseSpec.lockLinearMasterEq;
     const isDaylight = lightingMood === 'daylight' || stageMode === 'daylight';
+
+    const handleSelectActivityPhase = (phaseId: AcousticsActivityPhaseId): void => {
+      startTransition(() => {
+        const next = selectActivityPhase(directorRef.current, phaseId, { pauseAutoCycle: true });
+        directorRef.current = next;
+        setDirectorState(next);
+      });
+      if (!foleyMuted) {
+        getSharedAnechoicFoley().triggerTactileClick('pusher');
+      }
+    };
+
+    const handleToggleAutoCycle = (): void => {
+      startTransition(() => {
+        const next = toggleActivityAutoCycle(directorRef.current);
+        directorRef.current = next;
+        setDirectorState(next);
+      });
+      if (!foleyMuted) {
+        getSharedAnechoicFoley().triggerTactileClick('crown');
+      }
+    };
 
     const analysis = useMemo(() => {
       const walls: WallTreatments = effectiveTreated
@@ -216,6 +286,7 @@ export const AetherSanctuaryStage: React.FC<AetherSanctuaryStageProps> = memo(
           wallTreatment={effectiveTreated}
           autoEqEnabled={effectiveAutoEq}
           sweetSpotLocked={effectiveSweetSpot}
+          activityPhaseId={directorState.activePhaseId}
           zoomOffset={zoomOffset}
           onZoomOffsetChange={setZoomOffset}
           fpsPillTargetRef={fpsPillRef}
@@ -315,10 +386,102 @@ export const AetherSanctuaryStage: React.FC<AetherSanctuaryStageProps> = memo(
           </div>
         )}
 
-        {/* Bottom Acoustic Physics & Wave 13 Foley Dock */}
-        <div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 z-10 flex flex-wrap items-end justify-between gap-2">
+        {/* Bottom HUD Stack: Mastering Studio Living Session Bar + Acoustic Physics & Foley Dock */}
+        <div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 z-10 flex flex-col gap-1.5">
+          {/* Compact Mastering Studio Living Session Bar (4 Phases + Auto-Cycle) */}
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <div
+              role="group"
+              data-testid="living-session-director-bar"
+              aria-label={
+                locale === 'vi'
+                  ? 'Điều khiển phiên phòng thu Mastering 3D'
+                  : '3D Mastering Studio Living Session Director'
+              }
+              className={`pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-xl border px-2 py-1 shadow-sm ${hudSurfaceClass}`}
+            >
+              <span className="mr-0.5 hidden items-center gap-1.5 pr-1.5 font-mono text-[10px] font-semibold tracking-wider uppercase sm:inline-flex border-r border-current/15">
+                <span
+                  className="h-1.5 w-1.5 rounded-full"
+                  style={{ backgroundColor: activePhaseSpec.accentHex }}
+                  aria-hidden="true"
+                />
+                <span className="opacity-85">
+                  {locale === 'vi' ? 'PHIÊN SỐNG' : 'LIVE SESSION'}
+                </span>
+              </span>
+
+              {ACOUSTICS_ACTIVITY_PHASES.map((phase) => {
+                const active = directorState.activePhaseId === phase.id;
+                const PhaseIcon =
+                  phase.id === 'sweet-spot-listen'
+                    ? Headphones
+                    : phase.id === 'qrd-sweep'
+                      ? Waves
+                      : phase.id === 'hrtf-spatial'
+                        ? Orbit
+                        : ShieldCheck;
+                return (
+                  <button
+                    key={phase.id}
+                    type="button"
+                    data-activity-phase={phase.id}
+                    aria-pressed={active}
+                    onClick={() => handleSelectActivityPhase(phase.id)}
+                    className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-semibold tracking-tight transition-colors sm:px-2.5 sm:text-[11px] ${
+                      active
+                        ? 'text-[#0b0b0d] shadow-xs'
+                        : isDaylight
+                          ? 'text-[#2c2925] hover:bg-black/8'
+                          : 'text-[#dfd7ca] hover:bg-white/10'
+                    }`}
+                    style={active ? { backgroundColor: phase.accentHex } : undefined}
+                  >
+                    <PhaseIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span>{locale === 'vi' ? phase.labelVi : phase.labelEn}</span>
+                  </button>
+                );
+              })}
+
+              <button
+                type="button"
+                data-testid="living-session-autocycle-btn"
+                aria-pressed={directorState.autoCycle}
+                onClick={handleToggleAutoCycle}
+                className={`ml-0.5 inline-flex items-center gap-1 rounded-lg border px-2 py-1 font-mono text-[10px] font-semibold uppercase transition-colors ${
+                  directorState.autoCycle
+                    ? isDaylight
+                      ? 'border-[#9a7440]/65 bg-[#c8a97e]/25 text-[#5b3f1a]'
+                      : 'border-[#c8a97e]/70 bg-[#c8a97e]/20 text-[#e8cf9f]'
+                    : 'border-current/20 opacity-80 hover:bg-current/10'
+                }`}
+                title={
+                  locale === 'vi'
+                    ? 'Bật hoặc tắt tự động chuyển pha phòng thu'
+                    : 'Toggle automatic mastering studio phase cycle'
+                }
+              >
+                {directorState.autoCycle ? (
+                  <Pause className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                ) : (
+                  <Play className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                )}
+                <span>{locale === 'vi' ? 'Tự Động' : 'Auto'}</span>
+              </button>
+
+              <span
+                data-testid="living-session-telemetry"
+                className="ml-1 hidden border-l border-current/15 pl-2 font-mono text-[10px] font-medium opacity-85 xl:inline"
+              >
+                {locale === 'vi' ? activePhaseSpec.telemetryVi : activePhaseSpec.telemetryEn}
+              </span>
+            </div>
+          </div>
+
+          {/* Acoustic Physics & Wave 13 Foley Dock */}
+          <div className="flex flex-wrap items-end justify-between gap-1.5">
           <div
-            className={`pointer-events-auto flex flex-wrap items-center gap-3 rounded-xl border px-3 py-1.5 shadow-sm ${hudSurfaceClass}`}
+            className={`pointer-events-auto flex flex-wrap items-center gap-2.5 rounded-xl border px-2.5 py-1 shadow-sm ${hudSurfaceClass}`}
           >
             <div className="flex flex-col">
               <span
@@ -327,22 +490,22 @@ export const AetherSanctuaryStage: React.FC<AetherSanctuaryStageProps> = memo(
               >
                 {modeReadoutText}
               </span>
-              <span ref={hoverReadoutRef} className="hidden text-[11px] opacity-80 xl:inline">
+              <span ref={hoverReadoutRef} className="hidden text-[10px] opacity-80 2xl:inline">
                 {locale === 'vi'
                   ? 'Kéo chuột xoay 3D · Giữ Ctrl+Lăn chuột thu phóng · Rê chuột soi linh kiện'
                   : 'Drag to orbit · Hold Ctrl+Wheel to zoom · Hover hardware to inspect'}
               </span>
             </div>
 
-            <div className="flex items-center gap-3 border-l border-current/15 pl-3 font-mono text-[11px]">
+            <div className="flex items-center gap-2.5 border-l border-current/15 pl-2.5 font-mono text-[10px]">
               <div>
-                <span className="block text-[9px] uppercase opacity-65">Sabine / Eyring</span>
+                <span className="block text-[8px] uppercase opacity-65">Sabine / Eyring</span>
                 <span className="font-semibold">
                   {analysis.sabineRt60Sec.toFixed(2)}s / {analysis.eyringRt60Sec.toFixed(2)}s
                 </span>
               </div>
               <div className="hidden sm:block">
-                <span className="block text-[9px] uppercase opacity-65">
+                <span className="block text-[8px] uppercase opacity-65">
                   {locale === 'vi' ? 'Độ Rõ C80 / Sai Lệch' : 'C80 / ΔModal'}
                 </span>
                 <span
@@ -354,11 +517,11 @@ export const AetherSanctuaryStage: React.FC<AetherSanctuaryStageProps> = memo(
                 </span>
               </div>
               <svg
-                width="92"
-                height="28"
+                width="74"
+                height="24"
                 viewBox="0 0 120 32"
                 aria-label={locale === 'vi' ? 'Đáp tuyến tần số phòng' : 'In-room frequency response'}
-                className="hidden rounded border border-current/15 bg-black/15 px-1 lg:block"
+                className="hidden rounded border border-current/15 bg-black/15 px-1 xl:block"
               >
                 <line
                   x1="0"
@@ -380,7 +543,7 @@ export const AetherSanctuaryStage: React.FC<AetherSanctuaryStageProps> = memo(
           </div>
 
           <div
-            className={`pointer-events-auto flex flex-wrap items-center gap-1 rounded-xl border px-2 py-1.5 shadow-sm ${hudSurfaceClass}`}
+            className={`pointer-events-auto flex flex-wrap items-center gap-1 rounded-xl border px-1.5 py-1 shadow-sm ${hudSurfaceClass}`}
           >
             <button
               type="button"
@@ -393,10 +556,17 @@ export const AetherSanctuaryStage: React.FC<AetherSanctuaryStageProps> = memo(
                   if (!next && stageMode === 'treated') {
                     onStageModeChange('sanctuary');
                   }
+                  if (!next && activePhaseSpec.deployQrdDiffusers) {
+                    const reset = selectActivityPhase(directorRef.current, 'sweet-spot-listen', {
+                      pauseAutoCycle: true
+                    });
+                    directorRef.current = reset;
+                    setDirectorState(reset);
+                  }
                 });
               }}
               aria-pressed={effectiveTreated}
-              className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+              className={`rounded-lg px-2 py-1 text-[10px] font-semibold transition-colors ${
                 effectiveTreated
                   ? 'bg-emerald-600 text-white'
                   : 'border border-current/20 hover:bg-current/10'
@@ -414,7 +584,7 @@ export const AetherSanctuaryStage: React.FC<AetherSanctuaryStageProps> = memo(
             <button
               type="button"
               onClick={() => void handleRunFarinaSweep()}
-              className="rounded-lg border border-current/20 px-2.5 py-1 font-mono text-[11px] font-semibold hover:bg-current/10"
+              className="rounded-lg border border-current/20 px-2 py-1 font-mono text-[10px] font-semibold hover:bg-current/10"
             >
               {locale === 'vi' ? 'Quét Tần ESS' : 'ESS Sweep'}
             </button>
@@ -422,7 +592,7 @@ export const AetherSanctuaryStage: React.FC<AetherSanctuaryStageProps> = memo(
             <button
               type="button"
               onClick={() => void handleRunRt60Burst()}
-              className="hidden rounded-lg border border-current/20 px-2.5 py-1 font-mono text-[11px] font-semibold hover:bg-current/10 sm:inline-block"
+              className="hidden rounded-lg border border-current/20 px-2 py-1 font-mono text-[10px] font-semibold hover:bg-current/10 sm:inline-block"
             >
               {locale === 'vi' ? 'Đo Vang RT60' : 'RT60 Decay'}
             </button>
@@ -450,6 +620,7 @@ export const AetherSanctuaryStage: React.FC<AetherSanctuaryStageProps> = memo(
                 {foleyActiveLabel || (foleyMuted ? (locale === 'vi' ? 'TẮT TIẾNG' : 'MUTED') : 'FOLEY')}
               </span>
             </button>
+          </div>
           </div>
         </div>
       </div>

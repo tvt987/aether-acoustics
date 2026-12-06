@@ -7,6 +7,7 @@ import {
   type Vec3,
   type WallTreatments
 } from '../engines/acousticRayTracerEngine';
+import type { AcousticsActivityPhaseId } from '../engines/acousticsActivityDirector';
 import { getSharedAudioEngine } from '../engines/audioEngine';
 import {
   createAcousticTimberCoveMaterial,
@@ -14,6 +15,7 @@ import {
   createRayBounceRibbonMaterial,
   createSanctuaryBackdropMaterial
 } from '../graphics/aetherSanctuaryShaders';
+import { buildLivingMasteringActors } from '../graphics/livingMasteringActors';
 import {
   buildBatchedRayRibbonGeometry,
   buildPrecisionAetherOneMonitor,
@@ -49,6 +51,7 @@ export interface AetherSanctuary3DProps {
   wallTreatment: boolean;
   autoEqEnabled: boolean;
   sweetSpotLocked: boolean;
+  activityPhaseId?: AcousticsActivityPhaseId;
   zoomOffset: number;
   onZoomOffsetChange?: (updater: (prev: number) => number) => void;
   fpsPillTargetRef?: React.RefObject<HTMLElement | null>;
@@ -197,6 +200,7 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = memo(function
   wallTreatment,
   autoEqEnabled,
   sweetSpotLocked,
+  activityPhaseId = 'sweet-spot-listen',
   zoomOffset,
   onZoomOffsetChange,
   fpsPillTargetRef,
@@ -212,6 +216,7 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = memo(function
     wallTreatment,
     autoEqEnabled,
     sweetSpotLocked,
+    activityPhaseId,
     zoomOffset
   });
 
@@ -224,6 +229,7 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = memo(function
     wallTreatment,
     autoEqEnabled,
     sweetSpotLocked,
+    activityPhaseId,
     zoomOffset
   };
 
@@ -418,6 +424,15 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = memo(function
     loungeChair.rotation.y = Math.PI + 0.08;
     scene.add(loungeChair);
 
+    const livingActors = buildLivingMasteringActors(
+      cedarWalnutPbr,
+      titaniumPbr,
+      fabricPbr,
+      registry,
+      isSoftware
+    );
+    scene.add(livingActors.root);
+
     scene.add(waveMesh);
     scene.add(rayMesh);
 
@@ -575,6 +590,7 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = memo(function
     let lastHoverLabel = '';
 
     const inspectTargets: THREE.Object3D[] = [
+      ...livingActors.inspectTargets,
       leftMonitor.root,
       rightMonitor.root,
       credenza,
@@ -921,7 +937,7 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = memo(function
 
       perfGuard.beginFrame(performance.now());
 
-      const elapsedSec = (now - startTime) / 1000;
+      const elapsedSec = Math.max(0, (now - startTime) / 1000);
       const st = stateRef.current;
 
       const smooth = 1 - Math.exp(-rawDt * 24.0);
@@ -1051,6 +1067,21 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = memo(function
       camera.position.copy(camPos);
       camera.lookAt(camTarget);
 
+      const activeLeftSpk = st.sweetSpotLocked ? CARDAS_LEFT_SPK : DEFAULT_LEFT_SPK;
+      const activeRightSpk = st.sweetSpotLocked ? CARDAS_RIGHT_SPK : DEFAULT_RIGHT_SPK;
+      const activeListener = st.sweetSpotLocked ? CARDAS_LISTENER : DEFAULT_LISTENER;
+      livingActors.update({
+        elapsedSec,
+        rawDtSec: rawDt,
+        phaseId: st.activityPhaseId,
+        leftSpeaker: activeLeftSpk,
+        rightSpeaker: activeRightSpk,
+        listener: activeListener,
+        audioDrive: drive,
+        daylightFactor: daylightAnim,
+        cutawayFactor: cutawayAnim
+      });
+
       if (shadowDirty) {
         renderer.shadowMap.needsUpdate = true;
         shadowDirty = false;
@@ -1095,7 +1126,8 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = memo(function
           heroLineOfSightClear,
           heroLineOfSightRatio,
           stageMode: st.stageMode,
-          lightingMood: desiredMood
+          lightingMood: desiredMood,
+          activityPhaseId: st.activityPhaseId
         };
       }
 
@@ -1108,6 +1140,17 @@ export const AetherSanctuary3D: React.FC<AetherSanctuary3DProps> = memo(function
     leftMonitor.internalsGroup.visible = true;
     rightMonitor.internalsGroup.visible = true;
     roomRig.setTreatmentForceVisible(true);
+    livingActors.update({
+      elapsedSec: 0.4,
+      rawDtSec: 0.016,
+      phaseId: initState.activityPhaseId,
+      leftSpeaker: initState.sweetSpotLocked ? CARDAS_LEFT_SPK : DEFAULT_LEFT_SPK,
+      rightSpeaker: initState.sweetSpotLocked ? CARDAS_RIGHT_SPK : DEFAULT_RIGHT_SPK,
+      listener: initState.sweetSpotLocked ? CARDAS_LISTENER : DEFAULT_LISTENER,
+      audioDrive: 0.22,
+      daylightFactor: daylightAnim,
+      cutawayFactor: cutawayAnim
+    });
     try {
       renderer.compile(scene, camera);
     } catch {
