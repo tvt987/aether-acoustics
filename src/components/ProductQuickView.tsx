@@ -292,7 +292,7 @@ export const ProductQuickView: React.FC<ProductQuickViewProps> = ({
         </div>
 
         {/* Sticky Drawer CTA Footer */}
-        <div className="sticky bottom-0 border-t border-hairline bg-[var(--bg-glass)] p-6 backdrop-blur-xl">
+        <div className="sticky bottom-0 border-t border-hairline bg-[var(--bg-glass)] p-6">
           <button
             type="button"
             id="quick-view-add-btn"

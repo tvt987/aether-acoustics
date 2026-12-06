@@ -299,7 +299,7 @@ export const SpatialRadarAndRoomLab: React.FC<SpatialRadarAndRoomLabProps> = ({
         <div className="flex flex-col gap-5 lg:col-span-7">
           <div className="surface-stage overflow-hidden rounded-2xl border border-hairline">
             {/* Radar Sub-Header */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-[var(--bg-glass)] px-4 py-2.5 font-mono-tech text-[9px] tracking-[0.16em] text-[var(--text-secondary)] uppercase backdrop-blur-md">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-[var(--bg-glass)] px-4 py-2.5 font-mono-tech text-[9px] tracking-[0.16em] text-[var(--text-secondary)] uppercase">
               <span>
                 {isVi
                   ? 'CHẠM HOẶC KÉO VỊ TRÍ GHẾ NGHE TRÊN RADAR'
